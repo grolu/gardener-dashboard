@@ -25,6 +25,7 @@ import { useLogger } from '@/composables/useLogger'
 import { isProjectPending } from '@/composables/useProjectItem'
 import { useShootListFilters } from '@/composables/useShootListFilters'
 import { useApi } from '@/composables/useApi'
+import pTimeout from '@/utils/p-timeout'
 
 import {
   getShootListContext,
@@ -68,7 +69,7 @@ export function createGlobalBeforeGuards () {
 
       const token = LuigiClient.isLuigiClientInitialized()
         ? LuigiClient.getToken()
-        : await getLuigiTokenAsync()
+        : await pTimeout(getLuigiTokenAsync(), 1000)
       if (token) {
         try {
           await api.createTokenReview({ token })
