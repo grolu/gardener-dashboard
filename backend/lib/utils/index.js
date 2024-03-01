@@ -45,7 +45,10 @@ function guardUserGroups (user) {
   })
 }
 
-function isMemberOf (project, user) {
+function isMemberOf (project, user, fgaProjectList = []) {
+  if (fgaProjectList.includes(project.metadata.name)) {
+    return true
+  }
   return _
     .chain(project)
     .get(['spec', 'members'])
@@ -77,8 +80,8 @@ function isProjectPending (project) {
 }
 
 // user.groups must be hydrated when canListProjects is false.
-function projectVisibilityFilter (user, canListProjects = false) {
-  return project => canListProjects || !!isMemberOf(project, user)
+function projectVisibilityFilter (user, canListProjects = false, fgaProjectList = []) {
+  return project => canListProjects || !!isMemberOf(project, user, fgaProjectList)
 }
 
 function nonPendingProjectFilter (user, canListProjects = false) {
