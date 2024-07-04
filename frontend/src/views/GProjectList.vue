@@ -164,14 +164,17 @@ const socketStore = useSocketStore()
 const route = useRoute()
 const router = useRouter()
 
-const {
-  isInitial: loading,
-} = storeToRefs(projectStore)
-const projectList = computed(() => filter(projectStore.projectList, project => {
-  const annotations = project.metadata?.annotations
-  return [annotations?.['openmfp.org/account-id'], annotations?.['openmfp.org/accountId']]
-    .some(accountId => accountId && accountId === appStore.accountId)
-}))
+const { isInitial: loading } = storeToRefs(projectStore)
+const projectList = computed(() => {
+  const { accountId } = appStore
+  if (!accountId) {
+    return projectStore.projectList
+  }
+  return filter(projectStore.projectList, project => {
+    const annotations = project.metadata?.annotations
+    return [annotations?.['openmfp.org/account-id'], annotations?.['openmfp.org/accountId']].includes(accountId)
+  })
+})
 const canCreateProject = computed(() => authzStore.canCreateProjectForNamespace(null))
 const { connected } = storeToRefs(socketStore)
 const { projectSelectedColumns, projectSortBy } = storeToRefs(localStorageStore)
