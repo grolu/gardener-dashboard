@@ -127,6 +127,7 @@ import {
   useRouter,
 } from 'vue-router'
 
+import { useAppStore } from '@/store/app'
 import { useAuthzStore } from '@/store/authz'
 import { useLocalStorageStore } from '@/store/localStorage'
 import { useProjectStore } from '@/store/project'
@@ -154,6 +155,7 @@ import filter from 'lodash/filter'
 import get from 'lodash/get'
 import map from 'lodash/map'
 
+const appStore = useAppStore()
 const authzStore = useAuthzStore()
 const localStorageStore = useLocalStorageStore()
 const projectStore = useProjectStore()
@@ -163,9 +165,13 @@ const route = useRoute()
 const router = useRouter()
 
 const {
-  projectList,
   isInitial: loading,
 } = storeToRefs(projectStore)
+const projectList = computed(() => filter(projectStore.projectList, project => {
+  const annotations = project.metadata?.annotations
+  return [annotations?.['openmfp.org/account-id'], annotations?.['openmfp.org/accountId']]
+    .some(accountId => accountId && accountId === appStore.accountId)
+}))
 const canCreateProject = computed(() => authzStore.canCreateProjectForNamespace(null))
 const { connected } = storeToRefs(socketStore)
 const { projectSelectedColumns, projectSortBy } = storeToRefs(localStorageStore)
@@ -225,6 +231,15 @@ const allHeaders = computed(() => [
     defaultSelected: false,
     hidden: false,
     value: item => get(item, ['spec', 'purpose']),
+  },
+  {
+    title: 'CLUSTERS',
+    key: 'clusters',
+    sortable: true,
+    align: 'center',
+    defaultSelected: true,
+    hidden: false,
+    value: item => get(item, ['metadata', 'annotations', 'computed.gardener.cloud/number-of-shoots'], 0),
   },
   {
     title: 'OWNER',
@@ -342,6 +357,7 @@ const customKeySort = {
   title: compareValues,
   description: compareValues,
   purpose: compareValues,
+  clusters: compareValues,
   owner: compareValues,
   status: compareValues,
   createdBy: compareValues,

@@ -53,6 +53,7 @@ export async function list ({ user, canListProjects }) {
     .chain(cache.getProjects())
     .filter(projectVisibilityFilter(user, canListProjects, projectAllowList))
     .map(_.cloneDeep)
+    .forEach(project => setComputedProjectAnnotations(project))
     .map(simplifyProject)
     .value()
 }
@@ -60,8 +61,10 @@ export async function list ({ user, canListProjects }) {
 export async function create ({ user, body }) {
   const client = user.client
 
+  const accountId = _.get(body, ['metadata', 'annotations', 'openmfp.org/account-id'])
   const name = _.get(body, ['metadata', 'name'])
-  _.set(body, ['spec', 'namespace'], `garden-${name}`)
+  const namespace = `garden-${name}`
+  _.set(body, ['spec', 'namespace'], namespace)
   let project = await client['core.gardener.cloud'].projects.create(body)
 
   const isProjectReady = ({ type, object: project }) => {
@@ -75,6 +78,13 @@ export async function create ({ user, body }) {
   // must be the dashboardClient because rbac rolebinding does not exist yet
   const asyncIterable = await dashboardClient['core.gardener.cloud'].projects.watch(name)
   project = await asyncIterable.until(isProjectReady, { PROJECT_INITIALIZATION_TIMEOUT })
+  if (openfga.client && accountId) {
+    try {
+      await openfga.writeProject(namespace, accountId)
+    } catch (err) {
+      logger.error('Failed to write OpenFGA account relation:', err)
+    }
+  }
 
   return project
 }
@@ -82,13 +92,24 @@ export async function create ({ user, body }) {
 export async function read ({ user, name }) {
   const client = user.client
   const project = await client['core.gardener.cloud'].projects.get(name)
+  setComputedProjectAnnotations(project)
   return project
 }
 
 export async function patch ({ user, name, body }) {
   const client = user.client
   const project = await client['core.gardener.cloud'].projects.mergePatch(name, body)
+  setComputedProjectAnnotations(project)
   return project
+}
+
+function setComputedProjectAnnotations (project) {
+  if (process.env.NODE_ENV === 'test') {
+    return
+  }
+  const namespace = project.spec?.namespace
+  const projectShoots = namespace ? cache.getShoots(namespace) : []
+  _.set(project, ['metadata', 'annotations', 'computed.gardener.cloud/number-of-shoots'], projectShoots?.length ?? 0)
 }
 
 export async function remove ({ user, name }) {

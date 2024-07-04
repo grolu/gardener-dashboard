@@ -52,6 +52,18 @@ SPDX-License-Identifier: Apache-2.0
           class="project-text text-truncate"
         >{{ projectPurpose }}</span>
       </template>
+      <template v-else-if="header.key === 'clusters'">
+        <v-chip
+          v-if="!projectPending"
+          size="small"
+          color="primary"
+          variant="outlined"
+          label
+          :to="shootsRoute"
+        >
+          {{ clusterCount }}
+        </v-chip>
+      </template>
       <template v-else-if="header.key === 'owner'">
         <g-account-avatar
           :account-name="projectOwner"
@@ -145,6 +157,7 @@ const projectCreationTimestamp = computed(() => get(props.project, ['metadata', 
 const projectStaleSinceTimestamp = computed(() => get(props.project, ['status', 'staleSinceTimestamp']))
 const projectStaleAutoDeleteTimestamp = computed(() => get(props.project, ['status', 'staleAutoDeleteTimestamp']))
 const projectPending = computed(() => isProjectPending(props.project))
+const clusterCount = computed(() => get(props.project, ['metadata', 'annotations', 'computed.gardener.cloud/number-of-shoots'], 0))
 
 const shootsRoute = computed(() => ({
   name: 'ShootList',
