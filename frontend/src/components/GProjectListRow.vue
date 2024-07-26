@@ -21,7 +21,7 @@ SPDX-License-Identifier: Apache-2.0
         >
           <g-text-router-link
             v-if="!projectPending"
-            :to="shootsRoute"
+            :to="projectRoute"
             :text="projectName"
           />
           <span
@@ -125,6 +125,8 @@ SPDX-License-Identifier: Apache-2.0
 <script setup>
 import { computed } from 'vue'
 
+import { useAppStore } from '@/store/app'
+
 import GAccountAvatar from '@/components/GAccountAvatar.vue'
 import GProjectStatus from '@/components/GProjectStatus.vue'
 import GStaleProjectWarning from '@/components/GStaleProjectWarning.vue'
@@ -147,6 +149,8 @@ const props = defineProps({
   },
 })
 
+const appStore = useAppStore()
+
 const projectName = computed(() => get(props.project, ['metadata', 'name'], ''))
 const projectTitle = computed(() => getProjectTitle(props.project))
 const projectDescription = computed(() => get(props.project, ['spec', 'description'], ''))
@@ -165,6 +169,9 @@ const shootsRoute = computed(() => ({
     namespace: get(props.project, ['spec', 'namespace']),
   },
 }))
+const projectRoute = computed(() => appStore.isInIframe
+  ? { name: 'Administration', params: { projectName: projectName.value } }
+  : shootsRoute.value)
 </script>
 
 <style lang="scss" scoped>
