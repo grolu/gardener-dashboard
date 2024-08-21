@@ -13,12 +13,14 @@ import {
   inject,
   toRef,
   computed,
+  watch,
 } from 'vue'
 import { useTheme } from 'vuetify'
 import {
   useColorMode,
   useTitle,
 } from '@vueuse/core'
+import { useRouteQuery } from '@vueuse/router'
 import { useRoute } from 'vue-router'
 
 import { useConfigStore } from '@/store/config'
@@ -52,6 +54,8 @@ async function setCustomColors () {
 setCustomColors()
 
 const colorScheme = toRef(localStorageStore, 'colorScheme')
+const sapTheme = useRouteQuery('sap-theme')
+
 const { system } = useColorMode({
   storageRef: colorScheme,
   onChanged (value) {
@@ -65,6 +69,14 @@ const { system } = useColorMode({
 provide('getColorCode', value => {
   return get(theme.current.value, ['colors', value])
 })
+
+watch(sapTheme, value => {
+  if (value && typeof value === 'string') {
+    colorScheme.value = value.endsWith('dark')
+      ? 'dark'
+      : 'light'
+  }
+}, { immediate: true })
 
 const documentTitle = computed(() => {
   let appTitle = process.env.VITE_APP_TITLE
