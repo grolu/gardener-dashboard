@@ -246,7 +246,7 @@ const allHeaders = computed(() => [
     key: 'owner',
     sortable: true,
     align: 'start',
-    defaultSelected: false,
+    defaultSelected: appStore.isInIframe,
     hidden: false,
     value: item => get(item, ['spec', 'owner', 'name']),
   },
