@@ -125,14 +125,13 @@ SPDX-License-Identifier: Apache-2.0
 <script setup>
 import { computed } from 'vue'
 
-import { useAppStore } from '@/store/app'
-
 import GAccountAvatar from '@/components/GAccountAvatar.vue'
 import GProjectStatus from '@/components/GProjectStatus.vue'
 import GStaleProjectWarning from '@/components/GStaleProjectWarning.vue'
 import GTextRouterLink from '@/components/GTextRouterLink.vue'
 import GTimeString from '@/components/GTimeString.vue'
 
+import { useIsInIframe } from '@/composables/useIsInIframe'
 import { getProjectTitle } from '@/composables/useProjectMetadata/helper.js'
 import { isProjectPending } from '@/composables/useProjectItem'
 
@@ -149,7 +148,7 @@ const props = defineProps({
   },
 })
 
-const appStore = useAppStore()
+const isInIframe = useIsInIframe()
 
 const projectName = computed(() => get(props.project, ['metadata', 'name'], ''))
 const projectTitle = computed(() => getProjectTitle(props.project))
@@ -169,7 +168,7 @@ const shootsRoute = computed(() => ({
     namespace: get(props.project, ['spec', 'namespace']),
   },
 }))
-const projectRoute = computed(() => appStore.isInIframe
+const projectRoute = computed(() => isInIframe.value
   ? { name: 'Administration', params: { projectName: projectName.value } }
   : shootsRoute.value)
 </script>

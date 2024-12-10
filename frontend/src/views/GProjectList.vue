@@ -127,7 +127,6 @@ import {
   useRouter,
 } from 'vue-router'
 
-import { useAppStore } from '@/store/app'
 import { useAuthzStore } from '@/store/authz'
 import { useLocalStorageStore } from '@/store/localStorage'
 import { useProjectStore } from '@/store/project'
@@ -140,6 +139,8 @@ import GTableSearch from '@/components/GTableSearch.vue'
 import GToolbar from '@/components/GToolbar.vue'
 import GProjectDialog from '@/components/dialogs/GProjectDialog.vue'
 
+import { useIsInIframe } from '@/composables/useIsInIframe'
+import { useOpenMFP } from '@/composables/useOpenMFP'
 import { getProjectTitle } from '@/composables/useProjectMetadata/helper.js'
 import { useShallowRouteSearchQuery } from '@/composables/useRouteSearchQuery'
 import { useTableFilter } from '@/composables/useTableFilter'
@@ -155,7 +156,6 @@ import filter from 'lodash/filter'
 import get from 'lodash/get'
 import map from 'lodash/map'
 
-const appStore = useAppStore()
 const authzStore = useAuthzStore()
 const localStorageStore = useLocalStorageStore()
 const projectStore = useProjectStore()
@@ -163,14 +163,15 @@ const socketStore = useSocketStore()
 
 const route = useRoute()
 const router = useRouter()
+const isInIframe = useIsInIframe()
+const { accountId } = useOpenMFP()
 
 const { isInitial: loading } = storeToRefs(projectStore)
 const projectList = computed(() => {
-  const { accountId } = appStore
-  if (!accountId) {
+  if (!accountId.value) {
     return projectStore.projectList
   }
-  return filter(projectStore.projectList, project => project.metadata?.annotations?.['openmfp.org/account-id'] === accountId)
+  return filter(projectStore.projectList, project => project.metadata?.annotations?.['openmfp.org/account-id'] === accountId.value)
 })
 const canCreateProject = computed(() => authzStore.canCreateProjectForNamespace(null))
 const { connected } = storeToRefs(socketStore)
@@ -246,7 +247,7 @@ const allHeaders = computed(() => [
     key: 'owner',
     sortable: true,
     align: 'start',
-    defaultSelected: appStore.isInIframe,
+    defaultSelected: isInIframe.value,
     hidden: false,
     value: item => get(item, ['spec', 'owner', 'name']),
   },
