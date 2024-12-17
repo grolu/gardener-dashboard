@@ -24,6 +24,7 @@ import GShootItemEditor from '@/views/GShootItemEditor.vue'
 import GAccount from '@/views/GAccount.vue'
 import GSettings from '@/views/GSettings.vue'
 
+import { useIsInIframe } from '@/composables/useIsInIframe'
 import { isProjectPending } from '@/composables/useProjectItem'
 
 import {
@@ -262,7 +263,13 @@ export function createRoutes () {
     return {
       path,
       name: 'Home',
-      beforeEnter: redirectToShootList,
+      beforeEnter (to) {
+        const isInIframe = useIsInIframe()
+
+        return isInIframe.value
+          ? { name: 'ProjectList', query: to.query, hash: to.hash }
+          : redirectToShootList(to)
+      },
     }
   }
 

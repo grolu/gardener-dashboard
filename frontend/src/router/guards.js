@@ -163,6 +163,8 @@ export function createGlobalResolveGuards () {
       }
 
       try {
+        const { accountId } = useOpenMFP()
+        const effectiveAccountId = accountId.value ?? to.query.accountId
         let namespace = null
         if (to.name === 'AllClusters') {
           namespace = '_all'
@@ -189,9 +191,9 @@ export function createGlobalResolveGuards () {
           ? undefined
           : projectStore.lastProject?.spec.namespace
         await Promise.all([
-          authzStore.prepareRules(namespace),
+          authzStore.prepareRules(namespace, effectiveAccountId),
           projectNavigationNamespace && projectNavigationNamespace !== namespace
-            ? authzStore.prepareRules(projectNavigationNamespace)
+            ? authzStore.prepareRules(projectNavigationNamespace, effectiveAccountId)
             : undefined,
         ])
 
@@ -208,6 +210,7 @@ export function createGlobalResolveGuards () {
         switch (to.name) {
           case 'Home':
           case 'ProjectList': {
+            shootStore.unsubscribeShoots()
             await projectStore.fetchProjects()
             break
           }
