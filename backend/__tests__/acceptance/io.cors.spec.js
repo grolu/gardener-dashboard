@@ -12,7 +12,6 @@ import {
   afterEach,
 } from 'vitest'
 import request from '@gardener-dashboard/request'
-import cache from '../../lib/cache/index.js'
 import config from '../../lib/config/index.js'
 
 const { mockRequest } = request
@@ -56,7 +55,7 @@ describe('cors', () => {
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
-    await expect(createAgent('io', cache))
+    await expect(createAgent('io'))
       .rejects.toThrow('WebSocket allowed origins configuration is required')
   })
 
@@ -68,7 +67,7 @@ describe('cors', () => {
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
-    agent = await createAgent('io', cache)
+    agent = await createAgent('io')
     const cookie = await user.cookie
     await expect(
       agent.connect({ cookie, originHeader: 'https://forbidden.example.org' }),
@@ -83,7 +82,7 @@ describe('cors', () => {
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
       .mockImplementationOnce(fixtures.auth.mocks.reviewSelfSubjectAccess())
-    agent = await createAgent('io', cache)
+    agent = await createAgent('io')
     const cookie = await user.cookie
     await expect(
       agent.connect({ cookie }),
@@ -93,7 +92,7 @@ describe('cors', () => {
   it('should allow connections from allowed origins', async () => {
     Object.defineProperty(config, 'websocketAllowedOrigins', { value: ['https://allowed.example.org'] })
     mockSocketAuthentication()
-    agent = await createAgent('io', cache)
+    agent = await createAgent('io')
     const cookie = await user.cookie
     socket = await agent.connect({ cookie, originHeader: 'https://allowed.example.org' })
     expect(socket.connected).toBe(true)
@@ -102,7 +101,7 @@ describe('cors', () => {
   it('should allow connections when "*" is configured', async () => {
     Object.defineProperty(config, 'websocketAllowedOrigins', { value: ['*'] })
     mockSocketAuthentication()
-    agent = await createAgent('io', cache)
+    agent = await createAgent('io')
     const cookie = await user.cookie
     socket = await agent.connect({ cookie, originHeader: 'https://any.example.org' })
     expect(socket.connected).toBe(true)

@@ -174,7 +174,7 @@ describe('api', function () {
       },
     })
     seedShootsBySeedNameIndex(shoots)
-    agent = await createAgent('io', cache)
+    agent = await createAgent('io')
     nsp = agent.io.sockets
   })
 

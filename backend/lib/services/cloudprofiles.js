@@ -7,11 +7,11 @@
 import httpErrors from 'http-errors'
 import * as authorization from './authorization.js'
 import _ from 'lodash-es'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 const { NotFound, Forbidden } = httpErrors
-const { getCloudProfiles } = cache
 
 export async function list ({ user }) {
+  const { getCloudProfiles } = getCache(user.workspace)
   const allowed = await authorization.canListCloudProfiles(user)
   if (!allowed) {
     throw new Forbidden('You are not allowed to list cloudprofiles')
@@ -21,6 +21,7 @@ export async function list ({ user }) {
 }
 
 export async function read ({ user, name }) {
+  const { getCloudProfiles } = getCache(user.workspace)
   const allowed = await authorization.canGetCloudProfiles(user, name)
   if (!allowed) {
     throw new Forbidden(`You are not allowed to get cloudprofile ${name}`)

@@ -233,6 +233,7 @@ function init () {
     addOrUpdateComment,
     removeIssue,
     removeComment,
+    issues,
   }
 }
 

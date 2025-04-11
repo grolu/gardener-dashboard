@@ -41,10 +41,10 @@ async function createHttpAgent () {
   return agent
 }
 
-async function createSocketAgent (cache) {
+async function createSocketAgent () {
   const { default: createIo } = await import('../../lib/io/index.js')
   const server = http.createServer()
-  const io = createIo(server, cache)
+  const io = createIo(server)
   server.listen(0, '127.0.0.1')
 
   const agent = {
@@ -85,10 +85,10 @@ async function createSocketAgent (cache) {
   return agent
 }
 
-async function createAgent (type = 'http', cache) {
+async function createAgent (type = 'http') {
   switch (type) {
     case 'io':
-      return createSocketAgent(cache)
+      return createSocketAgent()
     default:
       return createHttpAgent()
   }

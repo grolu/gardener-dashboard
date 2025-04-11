@@ -8,10 +8,12 @@ import { Server } from 'socket.io'
 import logger from '../logger/index.js'
 import helper from './helper.js'
 import dispatcher from './dispatcher.js'
-import _ from 'lodash-es'
 import config from '../config/index.js'
+import _ from 'lodash-es'
 
-function init (httpServer, cache) {
+const workspaceServers = new WeakMap()
+
+function init (httpServer, workspace) {
   const allowedOrigins = config.websocketAllowedOrigins
   if (!allowedOrigins?.length) {
     throw new Error('WebSocket allowed origins configuration is required')
@@ -27,32 +29,35 @@ function init (httpServer, cache) {
     logger.warn(msg)
   }
 
-  const io = new Server(httpServer, {
-    path: '/api/events',
-    serveClient: false,
-    transports: ['websocket'],
-    allowRequest: (req, callback) => {
-      if (allowAll) {
-        return callback(null, true)
-      }
-      const { origin } = req.headers
-      if (!origin) {
-        logger.warn('Socket connection rejected - request contains no origin')
-        return callback(null, false)
-      }
-      const isAllowed = allowedOrigins.includes(origin)
-      if (!isAllowed) {
-        logger.warn('Socket connection from disallowed origin %s rejected', origin)
-      }
-      callback(null, isAllowed)
-    },
-  })
+  let io = workspace ? workspaceServers.get(httpServer) : undefined
 
-  // middleware
-  io.use(helper.authenticationMiddleware())
+  if (!io) {
+    io = new Server(httpServer, {
+      path: '/api/events',
+      serveClient: false,
+      transports: ['websocket'],
+      allowRequest: (req, callback) => {
+        if (allowAll) {
+          return callback(null, true)
+        }
+        const { origin } = req.headers
+        if (!origin) {
+          logger.warn('Socket connection rejected - request contains no origin')
+          return callback(null, false)
+        }
+        const isAllowed = allowedOrigins.includes(origin)
+        if (!isAllowed) {
+          logger.warn('Socket connection from disallowed origin %s rejected', origin)
+        }
+        callback(null, isAllowed)
+      },
+    })
+    if (workspace) {
+      workspaceServers.set(httpServer, io)
+    }
+  }
 
-  // handle connections (see https://socket.io/docs/v4/server-application-structure)
-  io.on('connection', async socket => {
+  const handleConnection = async socket => {
     const socketId = socket.id
     const timeoutId = socket.data.timeoutId
     delete socket.data.timeoutId
@@ -82,7 +87,7 @@ function init (httpServer, cache) {
         await dispatcher.subscribe(socket, key, ...args)
         done?.({ statusCode: 200 })
       } catch (err) {
-        logger.error('Socket %s subscribe error: %s', socket.id, err.message)
+        logger.error('Socket %s subscribe error in workspace %s: %s', socket.id, workspace, err.message)
         const { statusCode = 500, name, message } = err
         done?.({ statusCode, name, message })
       }
@@ -96,13 +101,13 @@ function init (httpServer, cache) {
         await dispatcher.unsubscribe(socket, key)
         done?.({ statusCode: 200 })
       } catch (err) {
-        logger.error('Socket %s unsubscribe error: %s', socket.id, err.message)
+        logger.error('Socket %s unsubscribe error in workspace %s: %s', socket.id, workspace, err.message)
         const { statusCode = 500, name, message } = err
         done?.({ statusCode, name, message })
       }
     })
 
-    // handle 'synchronize' events
+    // Handle 'synchronize' events
     socket.on('synchronize', async (key, ...args) => {
       const hasCallback = typeof args[args.length - 1] === 'function'
       const done = hasCallback ? args.pop() : null
@@ -110,21 +115,40 @@ function init (httpServer, cache) {
         const items = await dispatcher.synchronize(socket, key, ...args)
         done?.({ statusCode: 200, items })
       } catch (err) {
-        logger.error('Socket %s synchronize error: %s', socket.id, err.message)
+        logger.error('Socket %s synchronize error in workspace %s: %s', socket.id, workspace, err.message)
         const { statusCode = 500, name, message } = err
         done?.({ statusCode, name, message })
       }
     })
 
-    // handle 'disconnect' event
+    // Handle the 'disconnect' event
     socket.once('disconnect', reason => {
       clearTimeout(timeoutId)
-      logger.debug('Socket %s disconnected. Reason: %s', socketId, reason)
+      logger.debug('Socket %s disconnected from workspace %s. Reason: %s', socketId, workspace, reason)
     })
-  })
+  }
 
-  // return io instance
-  return io
+  if (workspace) {
+    // Each workspace gets its own namespace
+    const nsp = io.of(`/${workspace}`)
+
+    // middleware
+    nsp.use(helper.authenticationMiddleware(workspace))
+
+    // handle connections (see https://socket.io/docs/v4/server-application-structure)
+    nsp.on('connection', handleConnection)
+
+    return io
+  } else {
+    // middleware
+    io.use(helper.authenticationMiddleware())
+
+    // handle connections (see https://socket.io/docs/v4/server-application-structure)
+    io.on('connection', handleConnection)
+
+    // return io instance
+    return io
+  }
 }
 
 export default init

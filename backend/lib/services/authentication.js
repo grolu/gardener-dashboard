@@ -9,9 +9,10 @@ import httpErrors from 'http-errors'
 import logger from '../logger/index.js'
 import kubeClientModule from '@gardener-dashboard/kube-client'
 const { Unauthorized } = httpErrors
-const { dashboardClient, Resources } = kubeClientModule
+const { dashboardClient, createDashboardClient, Resources } = kubeClientModule
 
-export async function isAuthenticated ({ token } = {}) {
+export async function isAuthenticated ({ token } = {}, workspace) {
+  const client = workspace ? createDashboardClient({ workspace }) : dashboardClient
   const { apiVersion, kind } = Resources.TokenReview
   const body = {
     kind,
@@ -30,7 +31,7 @@ export async function isAuthenticated ({ token } = {}) {
         authenticated = false,
         error = 'User not authenticated',
       } = {},
-    } = await dashboardClient['authentication.k8s.io'].tokenreviews.create(body)
+    } = await client['authentication.k8s.io'].tokenreviews.create(body)
     assert.strictEqual(authenticated, true, error)
     assert.ok(user.username, 'User authenticated but username is empty')
     return user

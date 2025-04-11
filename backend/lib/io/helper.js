@@ -10,7 +10,7 @@ import httpErrors from 'http-errors'
 import cookieParser from 'cookie-parser'
 import kubeClientModule from '@gardener-dashboard/kube-client'
 import { cloneDeep } from 'lodash-es'
-import cache from '../cache/index.js'
+import defaultCache, { getCache } from '../cache/index.js'
 import logger from '../logger/index.js'
 import * as authentication from '../services/authentication.js'
 import * as authorization from '../services/authorization.js'
@@ -33,6 +33,9 @@ function synchronizeFactory (kind, options = {}) {
   const uidNotFound = uidNotFoundFactory(group, kind)
 
   return (socket, uids = []) => {
+    const workspace = socket.data?.user?.workspace
+    const cache = workspace ? getCache(workspace) : defaultCache
+
     return uids.map(uid => {
       const object = cache.getByUid(kind, uid)
       if (!object) {
@@ -128,21 +131,21 @@ function authenticateFn (options) {
     }
   }
 
-  return async req => {
+  return async (req, workspace) => {
     await cookieParserAsync(req, res)
-    await authenticateAsync(req, res, next)
+    await authenticateAsync(req, res, next, workspace)
     await userProfilesAsync(req, res, next)
     return req.user
   }
 }
 
-function authenticationMiddleware () {
+function authenticationMiddleware (workspace) {
   const authenticate = authenticateFn(kubeClientModule)
 
   return async (socket, next) => {
     logger.debug('Socket %s authenticating', socket.id)
     try {
-      const user = socket.data.user = await authenticate(socket.request)
+      const user = socket.data.user = await authenticate(socket.request, workspace)
       logger.debug('Socket %s authenticated (user %s)', socket.id, user.id)
       if (user.rti) {
         const delay = expiresIn(socket)

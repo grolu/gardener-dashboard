@@ -12,7 +12,7 @@ import kubeClientModule from '@gardener-dashboard/kube-client'
 import { metricsRoute } from '../middleware.js'
 
 const { extend } = requestModule
-const { dashboardClient } = kubeClientModule
+const { createDashboardClient } = kubeClientModule
 
 async function getVersionFromPackageJson () {
   const { default: packageJson } = await import('../../package.json', {
@@ -32,7 +32,7 @@ router.route('/')
   .all(metricsMiddleware)
   .get(async (req, res, next) => {
     try {
-      const gardenerVersion = await fetchGardenerVersion()
+      const gardenerVersion = await fetchGardenerVersion(req.user)
       const version = await getVersionFromPackageJson()
       res.send({ version, gardenerVersion })
     } catch (err) {
@@ -40,7 +40,8 @@ router.route('/')
     }
   })
 
-async function fetchGardenerVersion () {
+async function fetchGardenerVersion (user) {
+  const dashboardClient = createDashboardClient({ workspace: user.workspace })
   try {
     const {
       spec: {

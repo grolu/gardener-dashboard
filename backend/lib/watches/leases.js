@@ -7,7 +7,7 @@
 import pLimit from 'p-limit'
 import logger from '../logger/index.js'
 import config from '../config/index.js'
-import cache from '../cache/index.js'
+import cache, { getCache } from '../cache/index.js'
 import * as tickets from '../services/tickets.js'
 import { getJoinedRooms } from '../io/seedstats.js'
 import { FILTER_HIDE_TICKETS } from '../services/seedstats.js'
@@ -28,20 +28,21 @@ export const test = {
   },
 }
 
-export default (io, informer, { signal }) => {
+export default (io, informer, { signal, workspace }) => {
   if (!config.gitHub) {
     logger.warn('Missing gitHub property in config for tickets feature')
     return
   }
 
+  const nsp = io.of(workspace ? `/${workspace}` : '/')
+  const resourceCache = workspace ? getCache(workspace) : cache
   const ticketCache = cache.getTicketCache()
-  const nsp = io.of('/')
 
   ticketCache.on('issue', event => {
     const projectName = event.object?.metadata?.projectName
     const shootName = event.object?.metadata?.name
     if (projectName) {
-      const namespace = cache.getProjectNamespace(projectName)
+      const namespace = resourceCache.getProjectNamespace(projectName)
       if (namespace) {
         nsp.to(`issues;${namespace}`).emit('issues', event)
         if (shootName) {
@@ -55,7 +56,7 @@ export default (io, informer, { signal }) => {
     const projectName = event.object?.metadata?.projectName
     const shootName = event.object?.metadata?.name
     if (projectName && shootName) {
-      const namespace = cache.getProjectNamespace(projectName)
+      const namespace = resourceCache.getProjectNamespace(projectName)
       if (namespace) {
         nsp.to(`issues;${namespace}/${shootName}`).emit('comments', event)
       }
@@ -81,17 +82,17 @@ export default (io, informer, { signal }) => {
       return
     }
 
-    const namespace = cache.getProjectNamespace(projectName)
+    const namespace = resourceCache.getProjectNamespace(projectName)
     if (!namespace) {
       return
     }
 
-    const seedName = cache.getShoot(namespace, name)?.spec?.seedName
+    const seedName = resourceCache.getShoot(namespace, name)?.spec?.seedName
     if (!seedName) {
       return
     }
 
-    const seedUid = cache.getSeed(seedName)?.metadata?.uid
+    const seedUid = resourceCache.getSeed(seedName)?.metadata?.uid
     if (!seedUid) {
       return
     }

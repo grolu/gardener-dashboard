@@ -9,14 +9,13 @@ import httpErrors from 'http-errors'
 import kubeConfigModule from '@gardener-dashboard/kube-config'
 import kubeClientModule from '@gardener-dashboard/kube-client'
 import config from '../../config/index.js'
-import cache from '../../cache/index.js'
 import Member from './Member.js'
 import SubjectListItem from './SubjectListItem.js'
 import SubjectList from './SubjectList.js'
+import { getCache } from '../../cache/index.js'
 
 const { dumpKubeconfig } = kubeConfigModule
 const { Resources } = kubeClientModule
-const { findProjectByNamespace } = cache
 const { NotFound, Conflict, UnprocessableEntity, isHttpError } = httpErrors
 
 class MemberManager {
@@ -321,8 +320,9 @@ class MemberManager {
       .value()
   }
 
-  static async create ({ client, id }, namespace) {
-    const name = findProjectByNamespace(namespace).metadata.name
+  static async create ({ client, id, workspace }, namespace) {
+    const cache = getCache(workspace)
+    const name = cache.findProjectByNamespace(namespace).metadata.name
     const [
       project,
       { items: serviceAccounts },

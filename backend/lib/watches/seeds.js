@@ -7,8 +7,8 @@
 import { get } from 'lodash-es'
 import { getJoinedRooms } from '../io/seedstats.js'
 
-export default (io, informer) => {
-  const nsp = io.of('/')
+export default (io, informer, { workspace } = {}) => {
+  const nsp = io.of(workspace ? `/${workspace}` : '/')
 
   const handleEvent = (type, newObject) => {
     const uid = get(newObject, ['metadata', 'uid'])

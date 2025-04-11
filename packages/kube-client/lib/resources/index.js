@@ -17,6 +17,7 @@ import GardenerDashboard from './GardenerDashboard.js'
 import GardenerSeedManagement from './GardenerSeedManagement.js'
 import Networking from './Networking.js'
 import GardenerSecurity from './GardenerSecurity.js'
+import KCPTenancy from './KCPTenancy.js'
 
 const resourceGroups = _
   .chain(groups)
@@ -36,17 +37,18 @@ function loadGroup ({ name }) {
     GardenerSecurity,
     GardenerSeedManagement,
     Networking,
+    KCPTenancy,
   }
   /* eslint-disable-next-line security/detect-object-injection -- function is only consumed internally with known input */
   const resources = resourcesModules[name]
   return _.mapKeys(resources, 'names.plural')
 }
 
-function load (clientConfig, options) {
+function load (clientConfig, workspace, options) {
   const createInstance = Ctor => new Ctor(clientConfig.extend({
     ...options,
     responseType: 'json',
-    relativeUrl: Ctor[http.relativeUrl],
+    relativeUrl: workspace ? `clusters/${encodeURIComponent(workspace)}/${Ctor[http.relativeUrl]}` : Ctor[http.relativeUrl],
   }))
   const createInstances = resourceGroup => _.mapValues(resourceGroup, createInstance)
   return _.mapValues(resourceGroups, createInstances)

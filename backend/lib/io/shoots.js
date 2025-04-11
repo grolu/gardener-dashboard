@@ -6,7 +6,7 @@
 
 import createError from 'http-errors'
 import logger from '../logger/index.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import {
   nonPendingProjectFilter,
   parseRooms,
@@ -28,6 +28,7 @@ async function canListAllShoots (user, namespaces) {
 }
 
 function getAllNamespaces (user) {
+  const cache = getCache(user.workspace)
   return cache.getProjects()
     .filter(nonPendingProjectFilter(user, false))
     .map(project => project.spec.namespace)

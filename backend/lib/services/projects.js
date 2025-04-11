@@ -13,15 +13,16 @@ import {
   projectVisibilityFilter,
   simplifyProject,
 } from '../utils/index.js'
-import cache from '../cache/index.js'
+import defaultCache, { getCache } from '../cache/index.js'
 import * as authentication from './authentication.js'
-const { dashboardClient } = kubeClientModule
 const { PreconditionFailed, InternalServerError } = httpErrors
+const { createDashboardClient } = kubeClientModule
 
 // needs to be exported for testing
 export const PROJECT_INITIALIZATION_TIMEOUT = 30 * 1000
 
 async function validateDeletePreconditions ({ user, name }) {
+  const cache = user.workspace ? getCache(user.workspace) : defaultCache
   const project = cache.getProject(name)
   const namespace = _.get(project, ['spec', 'namespace'])
 
@@ -32,6 +33,7 @@ async function validateDeletePreconditions ({ user, name }) {
 }
 
 export async function list ({ user }) {
+  const cache = user.workspace ? getCache(user.workspace) : defaultCache
   const canListProjects = await authorization.canListProjects(user)
   if (!canListProjects) {
     // Without cluster-wide project access, project visibility evaluates user and group membership.
@@ -47,6 +49,7 @@ export async function list ({ user }) {
 
 export async function create ({ user, body }) {
   const client = user.client
+  const dashboardClient = user.workspace ? createDashboardClient({ workspace: user.workspace }) : kubeClientModule.dashboardClient
 
   const name = _.get(body, ['metadata', 'name'])
   _.set(body, ['spec', 'namespace'], `garden-${name}`)

@@ -269,15 +269,16 @@ async function authorizeToken (req, res) {
     .value()
   const payload = {}
   const tokenSet = { id_token: idToken }
-  tokenSet.access_token = await createAccessToken(payload, idToken)
+  const workspace = req.headers?.workspace
+  tokenSet.access_token = await createAccessToken(payload, idToken, workspace)
   await setCookies(res, tokenSet)
   return decode(tokenSet.access_token)
 }
 
-async function createAccessToken (payload, idToken) {
-  const user = { auth: { bearer: idToken } }
+async function createAccessToken (payload, idToken, workspace) {
+  const user = { auth: { bearer: idToken }, ...(workspace && { workspace }) }
   const results = await Promise.allSettled([
-    authentication.isAuthenticated({ token: idToken }),
+    authentication.isAuthenticated({ token: idToken }, workspace),
     authorization.isAdmin(user),
     // SSRR cannot distinguish namespace-scoped from cluster-wide bindings for
     // namespace-scoped resources. Use SSAR here and bake result into the JWT
@@ -394,7 +395,8 @@ async function authorizationCallback (req, res) {
 
   const originalUrl = req.originalUrl || req.url
   const currentUrl = new URL(originalUrl, backendRedirectUri)
-  const tokenSet = await authorizationCodeExchange(currentUrl, checks)
+  const workspace = req.headers?.workspace
+  const tokenSet = await authorizationCodeExchange(currentUrl, checks, workspace)
   await setCookies(res, tokenSet)
   return { redirectPath }
 }
@@ -482,7 +484,7 @@ async function getTokenSet (cookies) {
   return tokenSet
 }
 
-async function authorizationCodeExchange (currentUrl, checks) {
+async function authorizationCodeExchange (currentUrl, checks, workspace) {
   const config = await getConfiguration()
   const { authorizationCodeGrant } = await getOpenIdClientModule()
   const iat = now()
@@ -503,7 +505,7 @@ async function authorizationCodeExchange (currentUrl, checks) {
     payload.rti = digest(tokenSet.refresh_token)
     logger.debug('Created TokenSet (%s)', payload.rti)
   }
-  tokenSet.access_token = await createAccessToken(payload, tokenSet.id_token)
+  tokenSet.access_token = await createAccessToken(payload, tokenSet.id_token, workspace)
   return tokenSet
 }
 
@@ -525,7 +527,7 @@ function handleClientError (err) {
   return err
 }
 
-async function refreshTokenSet (tokenSet) {
+async function refreshTokenSet (tokenSet, workspace) {
   const payload = pick(decode(tokenSet.access_token), ['exp', 'rti'])
   try {
     const config = await getConfiguration()
@@ -539,7 +541,7 @@ async function refreshTokenSet (tokenSet) {
     payload.rti = digest(tokenSet.refresh_token)
     logger.debug('Refreshed TokenSet (%s <- %s)', payload.rti, rti)
     payload.refresh_at = getRefreshAt(tokenSet)
-    tokenSet.access_token = await createAccessToken(payload, tokenSet.id_token)
+    tokenSet.access_token = await createAccessToken(payload, tokenSet.id_token, workspace)
     return tokenSet
   } catch (err) {
     logger.error('Failed to refresh TokenSet (%s)', payload.rti)
@@ -553,7 +555,8 @@ async function refreshToken (req, res) {
   let user = await verifyAccessToken(tokenSet.access_token)
   if (tokenSet.refresh_token) {
     try {
-      tokenSet = await refreshTokenSet(tokenSet)
+      const workspace = req.headers?.workspace
+      tokenSet = await refreshTokenSet(tokenSet, workspace)
       await setCookies(res, tokenSet)
     } catch (err) {
       if (isHttpError(err) && err.statusCode === 401) {
@@ -568,7 +571,7 @@ async function refreshToken (req, res) {
 
 function authenticate (options = {}) {
   assert.ok(typeof options.createClient === 'function', 'No "createClient" function passed to authenticate middleware')
-  return async (req, res, next) => {
+  return async (req, res, next, workspace = req.headers?.workspace) => {
     try {
       csrfProtection(req, res)
       const tokenSet = await getTokenSet(req.cookies)
@@ -582,8 +585,12 @@ function authenticate (options = {}) {
         enumerable: true,
       })
       Object.defineProperty(user, 'client', {
-        value: options.createClient({ auth }),
+        value: options.createClient({ auth, ...(workspace && { workspace }) }),
       })
+      Object.defineProperty(user, 'workspace', {
+        value: workspace,
+      })
+
       req.user = user
       next()
     } catch (err) {

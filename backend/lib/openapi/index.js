@@ -11,7 +11,7 @@ import express from 'express'
 import kubeClientModule from '@gardener-dashboard/kube-client'
 import _ from 'lodash-es'
 const { Forbidden } = httpErrors
-const { dashboardClient } = kubeClientModule
+const { createDashboardClient } = kubeClientModule
 
 const router = express.Router()
 
@@ -29,6 +29,7 @@ router.route('/')
 const schemaDefinitions = {} // Cache, TODO: Need to update cache when apiserver gets updated
 
 async function getSchemaDefinitions (user) {
+  const dashboardClient = createDashboardClient({ workspace: user.workspace })
   const hasAuthorization = await canGetOpenAPI(user)
   if (!hasAuthorization) {
     throw new Forbidden('User is not allowed to read OpenAPI schemas definitions')

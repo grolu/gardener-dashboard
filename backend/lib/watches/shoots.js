@@ -5,13 +5,13 @@
 //
 
 import { shootHasIssue } from '../utils/index.js'
-import cache from '../cache/index.js'
+import defaultCache, { getCache } from '../cache/index.js'
 import { getJoinedRooms } from '../io/seedstats.js'
 import { shouldCountAsUnhealthy } from '../services/seedstats.js'
 
-export default (io, informer, options) => {
-  const nsp = io.of('/')
-  const { shootsWithIssues = new Set() } = options ?? {}
+export default (io, informer, { workspace, shootsWithIssues = new Set() } = {}) => {
+  const nsp = io.of(workspace ? `/${workspace}` : '/')
+  const cache = workspace ? getCache(workspace) : defaultCache
 
   const publishShoots = event => {
     const { type, object } = event

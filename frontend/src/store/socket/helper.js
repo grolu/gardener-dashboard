@@ -9,9 +9,13 @@ import {
   Manager,
 } from 'socket.io-client'
 
+import { useLocalStorageStore } from '@/store/localStorage'
+
 import { createClockSkewError } from '@/utils/errors'
 
 export function createSocket (state, context) {
+  const { workspace } = useLocalStorageStore()
+
   const {
     logger,
     authnStore,
@@ -24,11 +28,12 @@ export function createSocket (state, context) {
     managedSeedShootStore,
   } = context
 
-  const socket = io({
+  const options = {
     path: '/api/events',
     transports: ['websocket'],
     autoConnect: false,
-  })
+  }
+  const socket = workspace ? io(`/${workspace}`, options) : io(options)
 
   const manager = socket.io
 
