@@ -171,7 +171,8 @@ const projectList = computed(() => {
   if (!accountId.value) {
     return projectStore.projectList
   }
-  return filter(projectStore.projectList, project => project.metadata?.annotations?.['openmfp.org/account-id'] === accountId.value)
+  const belongsToAccount = project => accountId.value === get(project, ['metadata', 'annotations', 'openmfp.org/account-id'])
+  return filter(projectStore.projectList, belongsToAccount)
 })
 const canCreateProject = computed(() => authzStore.canCreateProjectForNamespace(null))
 const { connected } = storeToRefs(socketStore)

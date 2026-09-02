@@ -68,17 +68,17 @@ export function createGlobalBeforeGuards () {
       const context = await openMFP.getLuigiContext()
       if (context) {
         logger.debug('Luigi context:', context)
-        const token = context.token
-        if (token) {
-          try {
-            await api.createTokenReview({ token })
-            await authnStore.$reset()
-            if (!(await authnStore.isExpired())) {
-              return true
-            }
-          } catch (err) {
-            logger.error('Luigi token review error: %s', err.message)
+      }
+      const token = context?.token
+      if (token) {
+        try {
+          await api.createTokenReview({ token })
+          await authnStore.$reset()
+          if (!(await authnStore.isExpired())) {
+            return true
           }
+        } catch (err) {
+          logger.error('Luigi token review error: %s', err.message)
         }
       }
 
@@ -164,7 +164,10 @@ export function createGlobalResolveGuards () {
 
       try {
         const { accountId } = useOpenMFP()
-        const effectiveAccountId = accountId.value ?? to.query.accountId
+        const effectiveAccountId = accountId.value ?? to.query?.accountId
+        const prepareRules = effectiveAccountId === undefined
+          ? authzStore.prepareRules
+          : namespace => authzStore.prepareRules(namespace, effectiveAccountId)
         let namespace = null
         if (to.name === 'AllClusters') {
           namespace = '_all'
@@ -191,9 +194,9 @@ export function createGlobalResolveGuards () {
           ? undefined
           : projectStore.lastProject?.spec.namespace
         await Promise.all([
-          authzStore.prepareRules(namespace, effectiveAccountId),
+          prepareRules(namespace),
           projectNavigationNamespace && projectNavigationNamespace !== namespace
-            ? authzStore.prepareRules(projectNavigationNamespace, effectiveAccountId)
+            ? prepareRules(projectNavigationNamespace)
             : undefined,
         ])
 
