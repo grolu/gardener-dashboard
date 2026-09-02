@@ -45,7 +45,7 @@ export async function list ({ user, namespace, labelSelector }) {
       const namespaces = _
         .chain(projects)
         .reject(isProjectPending)
-        .map('metadata.namespace')
+        .map('spec.namespace')
         .value()
 
       const results = await Promise.allSettled(namespaces.map(async namespace => {
