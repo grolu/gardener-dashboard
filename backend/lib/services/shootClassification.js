@@ -9,7 +9,7 @@ import {
   flatMap,
   uniq,
 } from 'lodash-es'
-import cache from '../cache/index.js'
+import defaultCache from '../cache/index.js'
 import config from '../config/index.js'
 import logger from '../logger/index.js'
 import { isTruthyValue } from '../utils/index.js'
@@ -43,7 +43,7 @@ const temporaryErrorCodes = new Set([
   'ERR_RETRYABLE_INFRA_DEPENDENCIES',
 ])
 
-function exclusionBits (shoot) {
+function exclusionBits (shoot, projectCache = defaultCache) {
   let bits = 0
   if (isStatusProgressing(shoot)) {
     bits |= FILTER_PROGRESSING
@@ -51,20 +51,20 @@ function exclusionBits (shoot) {
   if (hasNoOperatorActionRequired(shoot)) {
     bits |= FILTER_NO_OPERATOR_ACTION
   }
-  if (hasOnlyTicketsWithHideLabel(shoot)) {
+  if (hasOnlyTicketsWithHideLabel(shoot, projectCache)) {
     bits |= FILTER_HIDE_TICKETS
   }
   return bits
 }
 
-function shouldCountAsUnhealthy (shoot, unhealthyFilterMask) {
+function shouldCountAsUnhealthy (shoot, unhealthyFilterMask, projectCache = defaultCache) {
   if (isFilterEnabled(unhealthyFilterMask, FILTER_PROGRESSING) && isStatusProgressing(shoot)) {
     return false
   }
   if (isFilterEnabled(unhealthyFilterMask, FILTER_NO_OPERATOR_ACTION) && hasNoOperatorActionRequired(shoot)) {
     return false
   }
-  if (isFilterEnabled(unhealthyFilterMask, FILTER_HIDE_TICKETS) && hasOnlyTicketsWithHideLabel(shoot)) {
+  if (isFilterEnabled(unhealthyFilterMask, FILTER_HIDE_TICKETS) && hasOnlyTicketsWithHideLabel(shoot, projectCache)) {
     return false
   }
   return true
@@ -99,13 +99,13 @@ function hasNoOperatorActionRequired (shoot) {
   return hasAnyUserError(errorCodesFromArray(shoot?.status?.constraints))
 }
 
-function hasOnlyTicketsWithHideLabel (shoot) {
+function hasOnlyTicketsWithHideLabel (shoot, projectCache) {
   const hideClustersWithLabels = config.frontend?.ticket?.hideClustersWithLabels
   if (!Array.isArray(hideClustersWithLabels) || hideClustersWithLabels.length === 0) {
     return false
   }
 
-  const ticketsForShoot = getTicketsForShoot(shoot)
+  const ticketsForShoot = getTicketsForShoot(shoot, projectCache)
   if (ticketsForShoot.length === 0) {
     return false
   }
@@ -116,25 +116,25 @@ function hasOnlyTicketsWithHideLabel (shoot) {
   })
 }
 
-function getTicketsForShoot (shoot) {
-  const projectName = getProjectNameForShoot(shoot)
+function getTicketsForShoot (shoot, projectCache) {
+  const projectName = getProjectNameForShoot(shoot, projectCache)
   const shootName = shoot?.metadata?.name
   if (!projectName || !shootName) {
     return []
   }
 
-  return cache
+  return defaultCache
     .getTicketCache()
     .getIssuesForShoot({ projectName, name: shootName })
 }
 
-function getProjectNameForShoot (shoot) {
+function getProjectNameForShoot (shoot, projectCache) {
   const namespace = shoot?.metadata?.namespace
   if (!namespace) {
     return
   }
   try {
-    const project = cache.findProjectByNamespace(namespace)
+    const project = projectCache.findProjectByNamespace(namespace)
     return project?.metadata?.name
   } catch (err) {
     logger.warn('Failed to resolve project for namespace %s: %s', namespace, err.message)

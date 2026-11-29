@@ -13,7 +13,7 @@ import {
   FILTER_PROGRESSING,
   shouldCountAsUnhealthy,
 } from './shootClassification.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import { shootHasIssue } from '../utils/index.js'
 
 const { Forbidden, NotFound, UnprocessableEntity } = httpErrors
@@ -29,10 +29,10 @@ async function list ({ user, unhealthyFilterMask }) {
 
   unhealthyFilterMask = parseUnhealthyFilterMask(unhealthyFilterMask)
 
-  const seeds = cache.getSeeds()
-  const statsMap = getSeedStatsMap(seeds, unhealthyFilterMask)
-
-  return seeds.map(seed => toSeedStat(seed, statsMap.get(seed.metadata.name)))
+  const cache = getCache(user.workspace)
+  return cache.getSeeds().map(seed =>
+    toSeedStat(seed, getCountsForSeedName(cache, seed.metadata.name, unhealthyFilterMask)),
+  )
 }
 
 async function read ({ user, name, unhealthyFilterMask }) {
@@ -40,23 +40,25 @@ async function read ({ user, name, unhealthyFilterMask }) {
 
   unhealthyFilterMask = parseUnhealthyFilterMask(unhealthyFilterMask)
 
+  const cache = getCache(user.workspace)
   const seed = cache.getSeed(name)
   if (!seed) {
     throw new NotFound(`Seed with name '${name}' not found`)
   }
 
-  const counts = getCountsForSeedName(name, unhealthyFilterMask)
+  const counts = getCountsForSeedName(cache, name, unhealthyFilterMask)
   return toSeedStat(seed, counts)
 }
 
-function getByUids (uids, unhealthyFilterMask) {
+function getByUids (uids, unhealthyFilterMask, workspace) {
   unhealthyFilterMask = parseUnhealthyFilterMask(unhealthyFilterMask)
+  const cache = getCache(workspace)
   return uids.map(uid => {
     const seed = cache.getSeedByUid(uid)
     if (!seed) {
       return undefined
     }
-    const counts = getCountsForSeedName(seed.metadata.name, unhealthyFilterMask)
+    const counts = getCountsForSeedName(cache, seed.metadata.name, unhealthyFilterMask)
     return toSeedStat(seed, counts)
   })
 }
@@ -79,19 +81,10 @@ function toSeedStat (seed, counts = emptyCounts()) {
   }
 }
 
-function getSeedStatsMap (seeds, unhealthyFilterMask) {
-  const statsMap = new Map()
-  for (const seed of seeds) {
-    const counts = getCountsForSeedName(seed.metadata.name, unhealthyFilterMask)
-    statsMap.set(seed.metadata.name, counts)
-  }
-  return statsMap
-}
-
-function getCountsForSeedName (seedName, unhealthyFilterMask) {
+function getCountsForSeedName (cache, seedName, unhealthyFilterMask) {
   const counts = emptyCounts()
   for (const shoot of cache.getShootsBySeedName(seedName)) {
-    countShoot(counts, shoot, unhealthyFilterMask)
+    countShoot(counts, shoot, unhealthyFilterMask, cache)
   }
   return counts
 }
@@ -106,14 +99,14 @@ function emptyCounts () {
   }
 }
 
-function countShoot (counts, shoot, unhealthyFilterMask) {
+function countShoot (counts, shoot, unhealthyFilterMask, cache) {
   counts.shootCount += 1
   if (!shootHasIssue(shoot)) {
     return
   }
 
   counts.unhealthyShoots.total += 1
-  if (shouldCountAsUnhealthy(shoot, unhealthyFilterMask)) {
+  if (shouldCountAsUnhealthy(shoot, unhealthyFilterMask, cache)) {
     counts.unhealthyShoots.matching += 1
   }
 }

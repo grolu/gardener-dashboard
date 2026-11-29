@@ -313,6 +313,9 @@ function createCache () {
     getShootsBySeedName (seedName) {
       return cache.getShootsBySeedName(seedName)
     },
+    getShootsByNamespace (namespace) {
+      return cache.getShootsByNamespace(namespace)
+    },
     getByUid (kind, uid) {
       switch (kind) {
         case 'Project':

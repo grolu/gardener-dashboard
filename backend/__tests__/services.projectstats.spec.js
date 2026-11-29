@@ -13,16 +13,17 @@ import {
   vi,
 } from 'vitest'
 
-vi.mock('../lib/cache/index.js', () => ({
-  default: {
+vi.mock('../lib/cache/index.js', () => {
+  const cache = {
     findProjectByNamespace: vi.fn(),
     getProjectByUid: vi.fn(),
     getProjects: vi.fn(),
     getResourceQuotasByNamespace: vi.fn(),
     getShootsByNamespace: vi.fn(),
     getTicketCache: vi.fn(),
-  },
-}))
+  }
+  return { default: cache, getCache: () => cache }
+})
 
 vi.mock('../lib/services/authorization.js', () => ({
   canListProjects: vi.fn(),

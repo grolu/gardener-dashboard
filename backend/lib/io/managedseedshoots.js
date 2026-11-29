@@ -5,7 +5,6 @@
 //
 
 import { get } from 'lodash-es'
-import cache from '../cache/index.js'
 import { simplifyManagedSeedShoot } from '../utils/index.js'
 import helper from './helper.js'
 
@@ -13,7 +12,7 @@ const { constants, getUserFromSocket, synchronizeFactory } = helper
 
 const synchronize = synchronizeFactory('Shoot', {
   group: 'core.gardener.cloud',
-  accessResolver (socket, shoot) {
+  accessResolver (socket, shoot, cache) {
     const user = getUserFromSocket(socket)
     const canAccess = get(user, ['profiles', 'canGetManagedSeedAndShootInGardenNs'], false)
     if (!canAccess) {

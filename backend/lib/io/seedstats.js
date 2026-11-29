@@ -109,7 +109,8 @@ async function synchronize (socket, uids = [], options = {}) {
     return uids.map(uid => notFound(uid))
   }
 
-  return seedstats.getByUids(uids, unhealthyFilterMask).map((stat, i) => stat ?? notFound(uids[i])) // eslint-disable-line security/detect-object-injection -- i is the map index
+  return seedstats.getByUids(uids, unhealthyFilterMask, user.workspace)
+    .map((stat, i) => stat ?? notFound(uids.at(i)))
 }
 
 export {

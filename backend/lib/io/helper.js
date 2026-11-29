@@ -42,7 +42,7 @@ function synchronizeFactory (kind, options = {}) {
         // the object has been removed from the cache
         return uidNotFound(uid)
       }
-      switch (accessResolver(socket, object)) {
+      switch (accessResolver(socket, object, cache)) {
         case helper.constants.OBJECT_SIMPLE: {
           const clonedObject = cloneDeep(object)
           simplifyObject(clonedObject)
@@ -71,7 +71,7 @@ function derivedResourceSynchronizeFactory (kind, { accessResolver, getByUids })
     if (!access) {
       return uniqueUids.map(uid => uidNotFound(uid))
     }
-    return getByUids(uniqueUids, access)
+    return getByUids(uniqueUids, access, socket.data?.user?.workspace)
       .map((object, index) => object ?? uidNotFound(uniqueUids.at(index)))
   }
 }

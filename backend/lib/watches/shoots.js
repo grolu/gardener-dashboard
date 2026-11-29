@@ -81,7 +81,7 @@ export default (io, informer, { workspace, shootsWithIssues = new Set() } = {}) 
 
       const joinedRooms = getJoinedRooms(nsp, { seedName })
       for (const { room, unhealthyFilterMask } of joinedRooms) {
-        if (!shouldEmitSeedStatsEvent(event, { unhealthyFilterMask })) {
+        if (!shouldEmitSeedStatsEvent(event, { unhealthyFilterMask, cache })) {
           continue
         }
         nsp.to(room).emit('seedstats', { type: 'MODIFIED', uid: seedUid })
@@ -101,7 +101,7 @@ export default (io, informer, { workspace, shootsWithIssues = new Set() } = {}) 
   informer.on('delete', object => handleEvent({ type: 'DELETED', object, oldObject: object }))
 }
 
-function shouldEmitSeedStatsEvent (event, { unhealthyFilterMask }) {
+function shouldEmitSeedStatsEvent (event, { unhealthyFilterMask, cache }) {
   const { type, object, oldObject } = event
   const oldSeedName = oldObject?.spec?.seedName
   const newSeedName = object?.spec?.seedName
@@ -115,14 +115,14 @@ function shouldEmitSeedStatsEvent (event, { unhealthyFilterMask }) {
       if (seedChanged) {
         return true
       }
-      return didShootHealthStateChange(oldObject, object, unhealthyFilterMask)
+      return didShootHealthStateChange(oldObject, object, unhealthyFilterMask, cache)
     }
     default:
       return false
   }
 }
 
-function didShootHealthStateChange (oldObject, newObject, unhealthyFilterMask) {
+function didShootHealthStateChange (oldObject, newObject, unhealthyFilterMask, cache) {
   const hadIssueBefore = shootHasIssue(oldObject)
   const hasIssueNow = shootHasIssue(newObject)
 
@@ -130,6 +130,6 @@ function didShootHealthStateChange (oldObject, newObject, unhealthyFilterMask) {
     return true
   }
 
-  return shouldCountAsUnhealthy(oldObject, unhealthyFilterMask) !==
-    shouldCountAsUnhealthy(newObject, unhealthyFilterMask)
+  return shouldCountAsUnhealthy(oldObject, unhealthyFilterMask, cache) !==
+    shouldCountAsUnhealthy(newObject, unhealthyFilterMask, cache)
 }

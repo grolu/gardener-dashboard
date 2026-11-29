@@ -12,8 +12,8 @@ import {
   beforeEach,
 } from 'vitest'
 
-vi.mock('../lib/cache/index.js', () => ({
-  default: {
+vi.mock('../lib/cache/index.js', () => {
+  const cache = {
     getSeeds: vi.fn(),
     getSeed: vi.fn(),
     getSeedByUid: vi.fn(),
@@ -21,8 +21,9 @@ vi.mock('../lib/cache/index.js', () => ({
     getShootsBySeedName: vi.fn(),
     getTicketCache: vi.fn(),
     findProjectByNamespace: vi.fn(),
-  },
-}))
+  }
+  return { default: cache, getCache: () => cache }
+})
 
 vi.mock('../lib/services/authorization.js', () => ({
   canListSeeds: vi.fn(),

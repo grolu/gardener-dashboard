@@ -7,7 +7,7 @@
 import _ from 'lodash-es'
 import httpErrors from 'http-errors'
 import * as authorization from './authorization.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import { simplifyManagedSeedShoot } from '../utils/index.js'
 const { Forbidden } = httpErrors
 
@@ -24,6 +24,7 @@ export async function list ({ user, namespace }) {
     throw new Forbidden('You are not allowed to list managed seed shoots in the garden namespace')
   }
 
+  const cache = getCache(user.workspace)
   return _
     .chain(cache.getManagedSeedsInGardenNamespace())
     .map(managedSeed => _.get(managedSeed, ['spec', 'shoot', 'name']))
