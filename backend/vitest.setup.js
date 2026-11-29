@@ -80,7 +80,7 @@ vi.mock('./lib/config/gardener.js', async (importOriginal) => {
 // Mock lib/cache/index.js
 vi.mock('./lib/cache/index.js', async (importOriginal) => {
   const { default: fixtures } = await import('./__tests__/fixtures/index.js')
-  const { default: originalCache } = await importOriginal()
+  const { default: originalCache, getCache } = await importOriginal()
   const { default: createTicketCache } = await import('./lib/cache/tickets.js')
   const { cache } = originalCache
   const keys = [
@@ -104,7 +104,7 @@ vi.mock('./lib/cache/index.js', async (importOriginal) => {
   }
   cache.ticketCache = createTicketCache()
   cache.resetTicketCache = () => (cache.ticketCache = createTicketCache())
-  return { default: originalCache }
+  return { default: originalCache, getCache }
 })
 
 // Load fixtures and register custom matchers

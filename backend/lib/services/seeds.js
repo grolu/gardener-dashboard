@@ -7,12 +7,12 @@
 import _ from 'lodash-es'
 import httpErrors from 'http-errors'
 import * as authorization from './authorization.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import { simplifySeed } from '../utils/index.js'
 const { Forbidden } = httpErrors
-const { getSeeds } = cache
 
 export async function list ({ user }) {
+  const { getSeeds } = getCache(user.workspace)
   const allowed = await authorization.canListSeeds(user)
   if (!allowed) {
     throw new Forbidden('You are not allowed to list seeds')

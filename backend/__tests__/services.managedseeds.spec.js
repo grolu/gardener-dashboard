@@ -14,14 +14,11 @@ import {
 
 vi.mock('../lib/cache/index.js', async (importOriginal) => {
   const original = await importOriginal()
-  return {
-    ...original,
-    default: {
-      ...original.default,
-      getManagedSeedsInGardenNamespace: vi.fn(),
-    },
+  const cache = {
+    ...original.default,
     getManagedSeedsInGardenNamespace: vi.fn(),
   }
+  return { ...original, default: cache, getCache: () => cache }
 })
 
 vi.mock('../lib/services/authorization.js', () => ({

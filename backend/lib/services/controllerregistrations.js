@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-import cacheModule from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import * as authorization from './authorization.js'
 import _ from 'lodash-es'
 
@@ -12,7 +12,8 @@ const REQUIRED_RESOURCE_KINDS = ['Network', 'DNSRecord']
 const REQUIRED_RESOURCE_NAMES = ['extension-shoot-dns-service']
 
 export async function listExtensions ({ user }) {
-  const controllerregistrations = cacheModule.getControllerRegistrations()
+  const { getControllerRegistrations } = getCache(user.workspace)
+  const controllerregistrations = getControllerRegistrations()
   const allowed = await authorization.canListControllerRegistrations(user)
   const extensions = []
   for (const { metadata, spec = {} } of controllerregistrations) {

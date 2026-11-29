@@ -8,7 +8,7 @@ import _ from 'lodash-es'
 import request from '@gardener-dashboard/request'
 import config from '../config/index.js'
 import logger from '../logger/index.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import getPermissionMappings from './permissionMappings.js'
 
 const { extend } = request
@@ -30,14 +30,25 @@ const fgaClient = fgaApiUrl && fgaStoreId && fgaApiToken
   })
   : null
 
-function writeProject (namespace, accountId) {
+const projectType = 'gardener_project'
+
+function projectPrefix (workspace) {
+  const scope = workspace ? `${encodeURIComponent(workspace)}/` : ''
+  return `${projectType}:${scope}`
+}
+
+function projectObject (namespace, workspace) {
+  return `${projectPrefix(workspace)}${encodeURIComponent(namespace)}`
+}
+
+function writeProject (namespace, accountId, workspace) {
   return fgaClient.request('write', {
     method: 'POST',
     json: {
       writes: {
         tuple_keys: [
           {
-            object: `gardener_project:${namespace}`,
+            object: projectObject(namespace, workspace),
             relation: 'parent',
             user: `account:${accountId}`,
           },
@@ -47,14 +58,14 @@ function writeProject (namespace, accountId) {
   })
 }
 
-function deleteProject (namespace, accountId) {
+function deleteProject (namespace, accountId, workspace) {
   return fgaClient.request('write', {
     method: 'POST',
     json: {
       deletes: {
         tuple_keys: [
           {
-            object: `gardener_project:${namespace}`,
+            object: projectObject(namespace, workspace),
             relation: 'parent',
             user: `account:${accountId}`,
           },
@@ -64,27 +75,32 @@ function deleteProject (namespace, accountId) {
   })
 }
 
-async function listProjects (username, relation = 'viewer') {
-  const type = 'gardener_project'
+async function listProjects (username, { relation = 'viewer', workspace } = {}) {
   const { objects = [] } = await fgaClient.request('list-objects', {
     method: 'POST',
     json: {
       user: `user:${username}`,
       relation,
-      type,
+      type: projectType,
     },
   })
   logger.debug('OpenFGA list projects response objects: %s', objects)
   const projects = []
+  const prefix = projectPrefix(workspace)
+  const cache = getCache(workspace)
   for (const object of objects) {
-    const [prefix, namespace] = object.split(':')
-    if (prefix === type) {
-      try {
-        const project = cache.findProjectByNamespace(namespace)
-        projects.push(project.metadata.name)
-      } catch (err) {
-        logger.debug('OpenFGA gardener project "%s" not found', namespace)
-      }
+    if (!object.startsWith(prefix)) {
+      continue
+    }
+    const namespace = object.slice(prefix.length)
+    if (!namespace || namespace.includes('/')) {
+      continue
+    }
+    try {
+      const project = cache.findProjectByNamespace(namespace)
+      projects.push(project.metadata.name)
+    } catch (err) {
+      logger.debug('OpenFGA gardener project "%s" not found', namespace)
     }
   }
   return projects
@@ -105,8 +121,8 @@ function batchCheck (checks) {
   })
 }
 
-async function getDerivedResourceRules (username, namespace, accountId) {
-  const permissionMappings = getPermissionMappings(accountId, namespace)
+async function getDerivedResourceRules (username, namespace, accountId, workspace) {
+  const permissionMappings = getPermissionMappings(accountId, namespace && projectObject(namespace, workspace))
   if (_.isEmpty(permissionMappings)) {
     logger.debug('No permission mappings for user "%s", account "%s", namespace "%s"', username, accountId, namespace)
     return []

@@ -28,21 +28,22 @@ import ioHelper from '../../lib/io/helper.js'
 
 const { mockRequest } = request
 
-function publishEvent (socket, room, eventName, metadata) {
-  const data = { object: { metadata } }
-  const promise = new Promise(resolve => {
-    const timeoutId = setTimeout(() => {
-      socket.off(eventName)
-      resolve()
-    }, 10)
-    const listener = e => {
-      clearTimeout(timeoutId)
-      resolve(e.object.metadata)
-    }
-    socket.once(eventName, listener)
-  })
-  room.emit(eventName, data)
-  return promise
+async function publishEvent (socket, nsp, room, eventName, metadata) {
+  let received
+  const listener = event => {
+    received = event.object.metadata
+  }
+  socket.once(eventName, listener)
+  try {
+    // Socket.IO delivers both events in order on the same connection.
+    const delivered = pEvent(socket, 'publish-event-complete', { timeout: 1000 })
+    nsp.to(room).emit(eventName, { object: { metadata } })
+    nsp.to(socket.id).emit('publish-event-complete')
+    await delivered
+    return received
+  } finally {
+    socket.off(eventName, listener)
+  }
 }
 
 function getRooms (socket, nsp) {
@@ -174,7 +175,7 @@ describe('api', function () {
       },
     })
     seedShootsBySeedNameIndex(shoots)
-    agent = await createAgent('io', cache)
+    agent = await createAgent('io')
     nsp = agent.io.sockets
   })
 
@@ -269,15 +270,17 @@ describe('api', function () {
 
         args = [
           socket,
-          nsp.to('shoots;garden-foo/fooShoot'),
+          nsp,
+          'shoots;garden-foo/fooShoot',
           'shoots',
           { namespace: 'garden-foo', name: 'fooShoot' },
         ]
-        await expect(publishEvent(...args)).resolves.toEqual(args[3])
+        await expect(publishEvent(...args)).resolves.toEqual(args.at(-1))
 
         args = [
           socket,
-          nsp.to('shoots;garden-foo/barShoot'),
+          nsp,
+          'shoots;garden-foo/barShoot',
           'shoots',
           { namespace: 'garden-foo', name: 'barShoot' },
         ]

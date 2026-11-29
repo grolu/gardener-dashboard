@@ -67,6 +67,12 @@ class GardenerSecurity extends V1Alpha1(NamedGroup(HttpClient)) {
   }
 }
 
+class KCPTenancy extends V1Alpha1(NamedGroup(HttpClient)) {
+  static get group () {
+    return 'tenancy.kcp.io'
+  }
+}
+
 export {
   APIRegistration,
   Authentication,
@@ -78,4 +84,5 @@ export {
   GardenerSeedManagement,
   GardenerDashboard,
   GardenerSecurity,
+  KCPTenancy,
 }

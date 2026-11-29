@@ -6,10 +6,11 @@
 
 import { get } from 'lodash-es'
 
-import cache from '../cache/index.js'
+import defaultCache, { getCache } from '../cache/index.js'
 
-export default (io, informer) => {
-  const nsp = io.of('/')
+export default (io, informer, { workspace } = {}) => {
+  const nsp = io.of(workspace ? `/${workspace}` : '/')
+  const cache = workspace ? getCache(workspace) : defaultCache
 
   const handleEvent = (type, newObject, oldObject) => {
     const object = newObject ?? oldObject

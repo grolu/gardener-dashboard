@@ -119,6 +119,7 @@ describe('io/projectstats', () => {
         canListAllProjectStats: false,
         projectStatNamespaces: new Set(['garden-foo']),
       },
+      undefined,
     )
     expect(projectstats.resolveProjectStatScope).not.toHaveBeenCalled()
     expect(authorization.canListProjects).not.toHaveBeenCalled()

@@ -10,6 +10,22 @@ SPDX-License-Identifier: Apache-2.0
       minHeight: `${appHeight}px`
     }"
   >
+    <v-alert
+      v-if="showWorkspaceWarning"
+      type="warning"
+      variant="tonal"
+      position="absolute"
+    >
+      Workspace changed. Please reload page!
+    </v-alert>
+    <v-alert
+      v-else-if="workspace"
+      type="success"
+      variant="tonal"
+      position="absolute"
+    >
+      Workspace set to <strong>{{ workspace }}</strong>
+    </v-alert>
     <v-main
       class="d-flex flex-column align-center justify-space-between"
       style="height: 100vh;"
@@ -138,7 +154,6 @@ import GNotify from '@/components/GNotify.vue'
 import { setDelayedInputFocus } from '@/utils'
 
 import get from 'lodash/get'
-
 export default {
   components: {
     GLoginTeaser,
@@ -178,6 +193,7 @@ export default {
     return {
       showToken: false,
       token: '',
+      showWorkspaceWarning: false,
     }
   },
   computed: {
@@ -189,6 +205,9 @@ export default {
     ...mapWritableState(useLoginStore, [
       'loginType',
       'loginError',
+    ]),
+    ...mapWritableState(useLocalStorageStore, [
+      'workspace',
     ]),
     breakpointName () {
       return this.$vuetify.display.name
@@ -262,6 +281,15 @@ export default {
             delay: 0,
             noSelect: true,
           })
+        }
+      },
+      immediate: true,
+    },
+    '$route.query.workspace': {
+      handler (workspace) {
+        if (this.workspace !== workspace) {
+          this.workspace = workspace
+          this.showWorkspaceWarning = true
         }
       },
       immediate: true,

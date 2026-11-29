@@ -31,11 +31,13 @@ describe('io/helper', () => {
       const foo = { kind: 'Foo', metadata: { name: 'foo', uid: 'foo-uid' } }
       getByUids.mockReturnValue([foo, undefined])
 
-      expect(synchronizeFoos({ access }, ['foo-uid', 'bar-uid', 'foo-uid'])).toEqual([
+      const workspace = 'root:foo'
+      const socket = { access, data: { user: { workspace } } }
+      expect(synchronizeFoos(socket, ['foo-uid', 'bar-uid', 'foo-uid'])).toEqual([
         foo,
         notFound('Foo', 'bar-uid'),
       ])
-      expect(getByUids).toHaveBeenCalledExactlyOnceWith(['foo-uid', 'bar-uid'], access)
+      expect(getByUids).toHaveBeenCalledExactlyOnceWith(['foo-uid', 'bar-uid'], access, workspace)
     })
 
     it('returns not found for every unique uid when the socket has no scope', () => {

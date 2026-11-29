@@ -12,7 +12,7 @@ import kubeClientModule from '@gardener-dashboard/kube-client'
 import config from '../config/index.js'
 import { metricsRoute } from '../middleware.js'
 
-const { dashboardClient } = kubeClientModule
+const { createDashboardClient } = kubeClientModule
 
 const router = express.Router()
 const metricsMiddleware = metricsRoute('config')
@@ -36,6 +36,7 @@ async function getFrontendConfig () {
 router.route('/')
   .all(metricsMiddleware)
   .get(async (req, res, next) => {
+    const dashboardClient = createDashboardClient({ workspace: req.user.workspace })
     try {
       const frontendConfig = await getFrontendConfig()
 

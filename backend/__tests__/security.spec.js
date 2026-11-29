@@ -651,6 +651,7 @@ describe('security', function () {
             '__Host-gStt': validStateCookie,
             '__Host-gCdVrfr': codeVerifier,
           },
+          headers: {},
         }
         const res = createResponse()
 
@@ -695,6 +696,7 @@ describe('security', function () {
             '__Host-gStt': validStateCookie,
             '__Host-gCdVrfr': codeVerifier,
           },
+          headers: {},
         }
         const res = createResponse()
 
@@ -786,6 +788,7 @@ describe('security', function () {
             },
             '__Host-gCdVrfr': codeVerifier,
           },
+          headers: {},
         }
         const res = createResponse()
 

@@ -9,7 +9,7 @@ import kubeConfigModule from '@gardener-dashboard/kube-config'
 import kubeClientModule from '@gardener-dashboard/kube-client'
 import createError from 'http-errors'
 import * as utils from '../utils/index.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import * as authorization from './authorization.js'
 import * as projectsService from './projects.js'
 import logger from '../logger/index.js'
@@ -19,7 +19,7 @@ import config from '../config/index.js'
 
 const { isHttpError } = requestModule
 const { Config } = kubeConfigModule
-const { Resources, dashboardClient } = kubeClientModule
+const { Resources, dashboardClient, createDashboardClient } = kubeClientModule
 const {
   decodeBase64,
   encodeBase64,
@@ -27,6 +27,7 @@ const {
   isProjectPending,
 } = utils
 export async function list ({ user, namespace, labelSelector }) {
+  const cache = getCache(user.workspace)
   const query = {}
   if (labelSelector) {
     query.labelSelector = labelSelector
@@ -319,6 +320,8 @@ export function getDashboardUrlPath (kubernetesVersion) {
 }
 
 export async function info ({ user, namespace, name }) {
+  const cache = getCache(user.workspace)
+
   const client = user.client
 
   const shoot = await read({ user, namespace, name })
@@ -328,7 +331,7 @@ export async function info ({ user, namespace, name }) {
   }
 
   try {
-    data.kubeconfigGardenlogin = await getKubeconfigGardenlogin(client, shoot)
+    data.kubeconfigGardenlogin = await getKubeconfigGardenlogin(user, shoot)
   } catch (err) {
     logger.info('failed to get gardenlogin kubeconfig', err.message)
   }
@@ -354,14 +357,15 @@ export async function info ({ user, namespace, name }) {
   return data
 }
 
-export async function getGardenClusterIdentity () {
+export async function getGardenClusterIdentity (workspace) {
   const configClusterIdentity = _.get(config, ['clusterIdentity'])
 
   if (configClusterIdentity) {
     return configClusterIdentity
   }
 
-  const clusterIdentity = await dashboardClient.core.configmaps.get('kube-system', 'cluster-identity')
+  const client = workspace ? createDashboardClient({ workspace }) : dashboardClient
+  const clusterIdentity = await client.core.configmaps.get('kube-system', 'cluster-identity')
 
   return clusterIdentity.data['cluster-identity']
 }
@@ -371,7 +375,7 @@ export async function getClusterCaData (client, { namespace, name }) {
   return encodeBase64(configmap.data?.['ca.crt'])
 }
 
-async function getKubeconfigGardenlogin (client, shoot) {
+async function getKubeconfigGardenlogin (user, shoot) {
   if (!shoot.status?.advertisedAddresses?.length) {
     throw new Error('Shoot has no advertised addresses')
   }
@@ -382,8 +386,8 @@ async function getKubeconfigGardenlogin (client, shoot) {
     caData,
     gardenClusterIdentity,
   ] = await Promise.all([
-    getClusterCaData(client, { namespace, name }),
-    getGardenClusterIdentity(),
+    getClusterCaData(user.client, { namespace, name }),
+    getGardenClusterIdentity(user.workspace),
   ])
 
   const extensions = [{

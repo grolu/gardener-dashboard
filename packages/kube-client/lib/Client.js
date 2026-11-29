@@ -20,13 +20,15 @@ const { fromKubeconfig, parseKubeconfig } = kubeConfig
 
 class Client {
   #clientConfig
+  workspace
 
-  constructor (clientConfig, options) {
+  constructor (clientConfig, { workspace, ...options } = {}) {
     this.#clientConfig = clientConfig
+    this.workspace = workspace
     // add hooks for logging
     options = debug.attach(options)
     // assign grouped resources (e.g. core.)
-    resources.assign(this, clientConfig, options)
+    resources.assign(this, clientConfig, workspace, options)
     // assign non-resource endpoints (e.g healthz)
     nonResourceEndpoints.assign(this, clientConfig, options)
   }

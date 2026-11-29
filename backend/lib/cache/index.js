@@ -204,126 +204,145 @@ class Cache extends Map {
   }
 }
 
-const cache = new Cache()
+const defaultCache = createCache()
+const workspaceCaches = new Map()
 
-export default {
-  cache,
-  initialize (informers) {
-    for (const [key, informer] of Object.entries(informers)) {
-      cache.set(key, informer.store)
-    }
-  },
-  getCloudProfiles () {
-    return cache.getCloudProfiles()
-  },
-  getQuotas () {
-    return cache.getQuotas()
-  },
-  getSeeds () {
-    return cache.getSeeds()
-  },
-  getSeed (name) {
-    return cache.get('seeds').find(['metadata.name', name])
-  },
-  getSeedByUid (uid) {
-    return cache.get('seeds').getByKey(uid)
-  },
-  getProject (name) {
-    const project = cache.get('projects').find(['metadata.name', name])
-    if (!project) {
-      throw new NotFound(`Project with name '${name}' not found`)
-    }
-    return project
-  },
-  getProjectByUid (uid) {
-    return cache.get('projects').getByKey(uid)
-  },
-  getProjects () {
-    return cache.getProjects()
-  },
-  getProjectNamespace (name) {
-    return _
-      .chain(cache.getProjects())
-      .find(['metadata.name', name])
-      .get(['spec', 'namespace'])
-      .value()
-  },
-  getShoots (namespace, query = {}) {
-    if (!namespace) {
-      throw new TypeError('Namespace is required')
-    }
-    let items = namespace === '_all'
-      ? cache.getShoots()
-      : Array.from(cache.getShootsByNamespace(namespace))
-    const selectors = parseSelectors(query.labelSelector?.split(',') ?? [])
-    if (selectors.length) {
-      items = items.filter(filterBySelectors(selectors))
-    }
-    return items
-  },
-  getShoot (namespace, name) {
-    return cache.getShoot(namespace, name)
-  },
-  getShootByUid (uid) {
-    return cache.get('shoots').getByKey(uid)
-  },
-  getControllerRegistrations () {
-    return cache.getControllerRegistrations()
-  },
-  getResourceQuotas () {
-    return cache.getResourceQuotas()
-  },
-  getResourceQuotasByNamespace (namespace) {
-    return cache.getResourceQuotasByNamespace(namespace)
-  },
-  findProjectByNamespace (namespace) {
-    return cache.findProjectByNamespace(namespace)
-  },
-  getManagedSeedsInGardenNamespace () {
-    return cache.getManagedSeedsInGardenNamespace()
-  },
-  getManagedSeedByName (name) {
-    return cache.get('managedseeds').find({ metadata: { namespace: 'garden', name } })
-  },
-  getManagedSeedByUid (uid) {
-    return cache.get('managedseeds').getByKey(uid)
-  },
-  getManagedSeedForShootInGardenNamespace (shootName) {
-    return cache.get('managedseeds').find({
-      metadata: { namespace: 'garden' },
-      spec: { shoot: { name: shootName } },
-    })
-  },
-  getTicketCache () {
-    return cache.getTicketCache()
-  },
-  getShootsBySeedName (seedName) {
-    return cache.getShootsBySeedName(seedName)
-  },
-  getByUid (kind, uid) {
-    switch (kind) {
-      case 'Project':
-        return this.getProjectByUid(uid)
-      case 'Shoot':
-        return this.getShootByUid(uid)
-      case 'Seed':
-        return this.getSeedByUid(uid)
-      case 'ManagedSeed':
-        return this.getManagedSeedByUid(uid)
-      default:
-        throw new TypeError(`Kind '${kind}' not supported`)
-    }
-  },
-  indexProjectsByNamespace (informer) {
-    cache.indexProjectsByNamespace(informer)
-  },
-  indexShootsBySeedName (informer) {
-    cache.indexShootsBySeedName(informer)
-  },
-  indexShootsByNamespace (informer) {
-    cache.indexShootsByNamespace(informer)
-  },
-  indexResourceQuotasByNamespace (informer) {
-    cache.indexResourceQuotasByNamespace(informer)
-  },
+export function getCache (workspace) {
+  if (!workspace) {
+    return defaultCache
+  }
+  if (!workspaceCaches.has(workspace)) {
+    workspaceCaches.set(workspace, createCache())
+  }
+  return workspaceCaches.get(workspace)
 }
+
+function createCache () {
+  const cache = new Cache()
+  return {
+    cache,
+    initialize (informers) {
+      for (const [key, informer] of Object.entries(informers)) {
+        cache.set(key, informer.store)
+      }
+    },
+    getCloudProfiles () {
+      return cache.getCloudProfiles()
+    },
+    getQuotas () {
+      return cache.getQuotas()
+    },
+    getSeeds () {
+      return cache.getSeeds()
+    },
+    getSeed (name) {
+      return cache.get('seeds').find(['metadata.name', name])
+    },
+    getSeedByUid (uid) {
+      return cache.get('seeds').getByKey(uid)
+    },
+    getProject (name) {
+      const project = cache.get('projects').find(['metadata.name', name])
+      if (!project) {
+        throw new NotFound(`Project with name '${name}' not found`)
+      }
+      return project
+    },
+    getProjectByUid (uid) {
+      return cache.get('projects').getByKey(uid)
+    },
+    getProjects () {
+      return cache.getProjects()
+    },
+    getProjectNamespace (name) {
+      return _
+        .chain(cache.getProjects())
+        .find(['metadata.name', name])
+        .get(['spec', 'namespace'])
+        .value()
+    },
+    getShoots (namespace, query = {}) {
+      if (!namespace) {
+        throw new TypeError('Namespace is required')
+      }
+      let items = namespace === '_all'
+        ? cache.getShoots()
+        : Array.from(cache.getShootsByNamespace(namespace))
+      const selectors = parseSelectors(query.labelSelector?.split(',') ?? [])
+      if (selectors.length) {
+        items = items.filter(filterBySelectors(selectors))
+      }
+      return items
+    },
+    getShoot (namespace, name) {
+      return cache.getShoot(namespace, name)
+    },
+    getShootByUid (uid) {
+      return cache.get('shoots').getByKey(uid)
+    },
+    getControllerRegistrations () {
+      return cache.getControllerRegistrations()
+    },
+    getResourceQuotas () {
+      return cache.getResourceQuotas()
+    },
+    getResourceQuotasByNamespace (namespace) {
+      return cache.getResourceQuotasByNamespace(namespace)
+    },
+    findProjectByNamespace (namespace) {
+      return cache.findProjectByNamespace(namespace)
+    },
+    getManagedSeedsInGardenNamespace () {
+      return cache.getManagedSeedsInGardenNamespace()
+    },
+    getManagedSeedByName (name) {
+      return cache.get('managedseeds').find({ metadata: { namespace: 'garden', name } })
+    },
+    getManagedSeedByUid (uid) {
+      return cache.get('managedseeds').getByKey(uid)
+    },
+    getManagedSeedForShootInGardenNamespace (shootName) {
+      return cache.get('managedseeds').find({
+        metadata: { namespace: 'garden' },
+        spec: { shoot: { name: shootName } },
+      })
+    },
+    getTicketCache () {
+      return cache.getTicketCache()
+    },
+    getShootsBySeedName (seedName) {
+      return cache.getShootsBySeedName(seedName)
+    },
+    getShootsByNamespace (namespace) {
+      return cache.getShootsByNamespace(namespace)
+    },
+    getByUid (kind, uid) {
+      switch (kind) {
+        case 'Project':
+          return this.getProjectByUid(uid)
+        case 'Shoot':
+          return this.getShootByUid(uid)
+        case 'Seed':
+          return this.getSeedByUid(uid)
+        case 'ManagedSeed':
+          return this.getManagedSeedByUid(uid)
+        default:
+          throw new TypeError(`Kind '${kind}' not supported`)
+      }
+    },
+    indexProjectsByNamespace (informer) {
+      cache.indexProjectsByNamespace(informer)
+    },
+    indexShootsBySeedName (informer) {
+      cache.indexShootsBySeedName(informer)
+    },
+    indexShootsByNamespace (informer) {
+      cache.indexShootsByNamespace(informer)
+    },
+    indexResourceQuotasByNamespace (informer) {
+      cache.indexResourceQuotasByNamespace(informer)
+    },
+  }
+}
+
+export default defaultCache

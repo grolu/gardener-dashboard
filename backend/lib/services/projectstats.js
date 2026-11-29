@@ -6,7 +6,7 @@
 
 import { get } from 'lodash-es'
 import pLimit from 'p-limit'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import logger from '../logger/index.js'
 import {
   nonPendingProjectFilter,
@@ -51,7 +51,7 @@ async function resolveProjectStatScope (user) {
     }
   }
 
-  const candidateProjects = cache.getProjects().filter(nonPendingProjectFilter(user))
+  const candidateProjects = getCache(user.workspace).getProjects().filter(nonPendingProjectFilter(user))
   return {
     canListAllProjectStats: false,
     projectStatNamespaces: await getAuthorizedNamespaces(user, candidateProjects),
@@ -96,11 +96,12 @@ async function hasProjectStatAccess (user, namespace) {
   return reviews.every(review => review.value)
 }
 
-function getByUids (uids, projectStatScope) {
+function getByUids (uids, projectStatScope, workspace) {
+  const cache = getCache(workspace)
   return uids.map(uid => {
     const project = cache.getProjectByUid(uid)
     return project && isProjectStatVisible(project, projectStatScope)
-      ? toProjectStat(project)
+      ? toProjectStat(cache, project)
       : undefined
   })
 }
@@ -113,25 +114,25 @@ function isProjectStatVisible (project, projectStatScope) {
     projectStatScope.projectStatNamespaces.has(project.spec.namespace)
 }
 
-function toProjectStat (project) {
+function toProjectStat (cache, project) {
   const namespace = project.spec.namespace
   const content = {
-    counts: getShootCounts(namespace),
+    counts: getShootCounts(cache, namespace),
   }
-  const shootQuota = getShootQuota(namespace)
+  const shootQuota = getShootQuota(cache, namespace)
   if (shootQuota) {
     content.shootQuota = shootQuota
   }
   return toDerivedResource(kind, project, content)
 }
 
-function getShootCounts (namespace) {
+function getShootCounts (cache, namespace) {
   let shootCount = 0
   const byExclusion = new Array(ALL_UNHEALTHY_FILTER_FLAGS + 1).fill(0)
   for (const shoot of cache.getShootsByNamespace(namespace)) {
     shootCount += 1
     if (shootHasIssue(shoot)) {
-      byExclusion[exclusionBits(shoot)] += 1
+      byExclusion[exclusionBits(shoot, cache)] += 1
     }
   }
   return {
@@ -140,7 +141,7 @@ function getShootCounts (namespace) {
   }
 }
 
-function getShootQuota (namespace) {
+function getShootQuota (cache, namespace) {
   let hard = Infinity
   let used = 0
   for (const { status } of cache.getResourceQuotasByNamespace(namespace)) {

@@ -88,6 +88,7 @@ describe('router', () => {
       name,
       meta: { projectScoped: true },
       params,
+      query: {},
     })
 
     expect(appStore.routerError).toMatchObject({
@@ -116,13 +117,14 @@ describe('router', () => {
       name,
       meta: { projectScoped: true },
       params,
+      query: { accountId: 'account-team' },
     }
 
     await ensureDataLoaded(to)
 
     expect(useAppStore().routerError).toBeFalsy()
     expect(to.meta.namespace).toBe('garden-team')
-    expect(prepareRules).toHaveBeenCalledWith('garden-team')
+    expect(prepareRules).toHaveBeenCalledWith('garden-team', 'account-team')
   })
 
   it('prepares remembered Project rules before committing a global route', async () => {
@@ -138,10 +140,10 @@ describe('router', () => {
     const prepareRules = vi.spyOn(authzStore, 'prepareRules').mockResolvedValue()
     const [, ensureDataLoaded] = createGlobalResolveGuards()
 
-    await ensureDataLoaded({ name: 'SeedList', meta: {} })
+    await ensureDataLoaded({ name: 'SeedList', meta: {}, query: {} })
 
-    expect(prepareRules).toHaveBeenNthCalledWith(1, null)
-    expect(prepareRules).toHaveBeenNthCalledWith(2, 'garden-source')
+    expect(prepareRules).toHaveBeenNthCalledWith(1, null, undefined)
+    expect(prepareRules).toHaveBeenNthCalledWith(2, 'garden-source', undefined)
   })
 
   it.each([
@@ -161,6 +163,7 @@ describe('router', () => {
       name,
       meta: { projectScoped: true },
       params,
+      query: {},
     })).resolves.toEqual({
       name: 'ProjectList',
       replace: true,

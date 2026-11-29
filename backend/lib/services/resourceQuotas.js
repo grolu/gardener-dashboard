@@ -7,9 +7,8 @@
 import _ from 'lodash-es'
 import httpErrors from 'http-errors'
 import * as authorization from './authorization.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 const { Forbidden } = httpErrors
-const { getResourceQuotas } = cache
 
 function fromResource (resourceQuotas) {
   return _.map(resourceQuotas, ({ status }) => {
@@ -22,6 +21,8 @@ function fromResource (resourceQuotas) {
 }
 
 export async function list ({ user, namespace }) {
+  const { getResourceQuotas } = getCache(user.workspace)
+
   const allowed = await authorization.canListResourceQuotas(user, namespace)
   if (!allowed) {
     throw new Forbidden(`You are not allowed to list resource quotas in namespace ${namespace}`)

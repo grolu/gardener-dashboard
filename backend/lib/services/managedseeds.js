@@ -7,7 +7,7 @@
 import _ from 'lodash-es'
 import httpErrors from 'http-errors'
 import * as authorization from './authorization.js'
-import cache from '../cache/index.js'
+import { getCache } from '../cache/index.js'
 import { simplifyManagedSeed } from '../utils/index.js'
 const { Forbidden } = httpErrors
 
@@ -22,7 +22,7 @@ export async function list ({ user, namespace }) {
   }
 
   return _
-    .chain(cache.getManagedSeedsInGardenNamespace())
+    .chain(getCache(user.workspace).getManagedSeedsInGardenNamespace())
     .map(_.cloneDeep)
     .map(simplifyManagedSeed)
     .value()

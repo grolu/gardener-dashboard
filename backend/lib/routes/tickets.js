@@ -7,7 +7,7 @@
 import express from 'express'
 import _ from 'lodash-es'
 import createError from 'http-errors'
-import cache from '../cache/index.js'
+import cache, { getCache } from '../cache/index.js'
 import * as tickets from '../services/tickets.js'
 import { metricsRoute } from '../middleware.js'
 import * as authorization from '../services/authorization.js'
@@ -18,7 +18,6 @@ const router = express.Router({
   mergeParams: true,
 })
 
-const ticketCache = cache.getTicketCache()
 const metricsMiddleware = metricsRoute('tickets')
 
 async function getIssues (namespace, user) {
@@ -27,7 +26,7 @@ async function getIssues (namespace, user) {
     // Without cluster-wide project access, the filter evaluates user and group membership.
     await authentication.ensureUserGroups(user)
   }
-  let allowedProjects = cache.getProjects()
+  let allowedProjects = getCache(user.workspace).getProjects()
     .filter(nonPendingProjectFilter(user, canListProjects))
 
   if (namespace !== '_all') {
@@ -39,7 +38,7 @@ async function getIssues (namespace, user) {
   }
 
   const allowedProjectNames = allowedProjects.map(project => project.metadata.name)
-  return ticketCache.getIssues().filter(issue =>
+  return cache.getTicketCache().getIssues().filter(issue =>
     allowedProjectNames.includes(issue.metadata.projectName),
   )
 }

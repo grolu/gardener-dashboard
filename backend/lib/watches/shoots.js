@@ -5,13 +5,13 @@
 //
 
 import { shootHasIssue } from '../utils/index.js'
-import cache from '../cache/index.js'
+import defaultCache, { getCache } from '../cache/index.js'
 import { getJoinedRooms } from '../io/seedstats.js'
 import { shouldCountAsUnhealthy } from '../services/seedstats.js'
 
-export default (io, informer, options) => {
-  const nsp = io.of('/')
-  const { shootsWithIssues = new Set() } = options ?? {}
+export default (io, informer, { workspace, shootsWithIssues = new Set() } = {}) => {
+  const nsp = io.of(workspace ? `/${workspace}` : '/')
+  const cache = workspace ? getCache(workspace) : defaultCache
 
   const publishShoots = event => {
     const { type, object } = event
@@ -81,7 +81,7 @@ export default (io, informer, options) => {
 
       const joinedRooms = getJoinedRooms(nsp, { seedName })
       for (const { room, unhealthyFilterMask } of joinedRooms) {
-        if (!shouldEmitSeedStatsEvent(event, { unhealthyFilterMask })) {
+        if (!shouldEmitSeedStatsEvent(event, { unhealthyFilterMask, cache })) {
           continue
         }
         nsp.to(room).emit('seedstats', { type: 'MODIFIED', uid: seedUid })
@@ -101,7 +101,7 @@ export default (io, informer, options) => {
   informer.on('delete', object => handleEvent({ type: 'DELETED', object, oldObject: object }))
 }
 
-function shouldEmitSeedStatsEvent (event, { unhealthyFilterMask }) {
+function shouldEmitSeedStatsEvent (event, { unhealthyFilterMask, cache }) {
   const { type, object, oldObject } = event
   const oldSeedName = oldObject?.spec?.seedName
   const newSeedName = object?.spec?.seedName
@@ -115,14 +115,14 @@ function shouldEmitSeedStatsEvent (event, { unhealthyFilterMask }) {
       if (seedChanged) {
         return true
       }
-      return didShootHealthStateChange(oldObject, object, unhealthyFilterMask)
+      return didShootHealthStateChange(oldObject, object, unhealthyFilterMask, cache)
     }
     default:
       return false
   }
 }
 
-function didShootHealthStateChange (oldObject, newObject, unhealthyFilterMask) {
+function didShootHealthStateChange (oldObject, newObject, unhealthyFilterMask, cache) {
   const hadIssueBefore = shootHasIssue(oldObject)
   const hasIssueNow = shootHasIssue(newObject)
 
@@ -130,6 +130,6 @@ function didShootHealthStateChange (oldObject, newObject, unhealthyFilterMask) {
     return true
   }
 
-  return shouldCountAsUnhealthy(oldObject, unhealthyFilterMask) !==
-    shouldCountAsUnhealthy(newObject, unhealthyFilterMask)
+  return shouldCountAsUnhealthy(oldObject, unhealthyFilterMask, cache) !==
+    shouldCountAsUnhealthy(newObject, unhealthyFilterMask, cache)
 }

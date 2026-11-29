@@ -268,7 +268,7 @@ describe('hooks', () => {
         expect(cache.indexResourceQuotasByNamespace.mock.calls[0]).toEqual([informers.resourcequotas])
 
         expect(io).toHaveBeenCalledTimes(1)
-        expect(io.mock.calls[0]).toEqual([server, expect.anything()])
+        expect(io).toHaveBeenCalledWith(server, undefined)
 
         for (const [key, watch] of Object.entries(watches)) {
           expect(watch).toHaveBeenCalledTimes(1)

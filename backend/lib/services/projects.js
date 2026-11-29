@@ -13,17 +13,18 @@ import {
   projectVisibilityFilter,
   simplifyProject,
 } from '../utils/index.js'
-import cache from '../cache/index.js'
+import defaultCache, { getCache } from '../cache/index.js'
 import * as authentication from './authentication.js'
 import logger from '../logger/index.js'
 import openfga from '../openfga/index.js'
-const { dashboardClient } = kubeClientModule
 const { PreconditionFailed, InternalServerError } = httpErrors
+const { createDashboardClient } = kubeClientModule
 
 // needs to be exported for testing
 export const PROJECT_INITIALIZATION_TIMEOUT = 30 * 1000
 
 async function validateDeletePreconditions ({ user, name }) {
+  const cache = user.workspace ? getCache(user.workspace) : defaultCache
   const project = cache.getProject(name)
   const namespace = _.get(project, ['spec', 'namespace'])
 
@@ -34,13 +35,14 @@ async function validateDeletePreconditions ({ user, name }) {
 }
 
 export async function list ({ user, canListProjects }) {
+  const cache = user.workspace ? getCache(user.workspace) : defaultCache
   if (typeof canListProjects !== 'boolean') {
     canListProjects = await authorization.canListProjects(user)
   }
   let projectAllowList = []
   if (openfga.client) {
     try {
-      projectAllowList = await openfga.listProjects(user.id)
+      projectAllowList = await openfga.listProjects(user.id, { workspace: user.workspace })
     } catch (err) {
       logger.error('openfga query failed: %s', err)
     }
@@ -53,13 +55,14 @@ export async function list ({ user, canListProjects }) {
     .chain(cache.getProjects())
     .filter(projectVisibilityFilter(user, canListProjects, projectAllowList))
     .map(_.cloneDeep)
-    .forEach(project => setComputedProjectAnnotations(project))
+    .forEach(project => setComputedProjectAnnotations(project, cache))
     .map(simplifyProject)
     .value()
 }
 
 export async function create ({ user, body }) {
   const client = user.client
+  const dashboardClient = user.workspace ? createDashboardClient({ workspace: user.workspace }) : kubeClientModule.dashboardClient
 
   const accountId = _.get(body, ['metadata', 'annotations', 'openmfp.org/account-id'])
   const name = _.get(body, ['metadata', 'name'])
@@ -80,7 +83,7 @@ export async function create ({ user, body }) {
   project = await asyncIterable.until(isProjectReady, { PROJECT_INITIALIZATION_TIMEOUT })
   if (openfga.client && accountId) {
     try {
-      await openfga.writeProject(namespace, accountId)
+      await openfga.writeProject(namespace, accountId, user.workspace)
     } catch (err) {
       logger.error('Failed to write OpenFGA account relation:', err)
     }
@@ -92,18 +95,18 @@ export async function create ({ user, body }) {
 export async function read ({ user, name }) {
   const client = user.client
   const project = await client['core.gardener.cloud'].projects.get(name)
-  setComputedProjectAnnotations(project)
+  setComputedProjectAnnotations(project, user.workspace ? getCache(user.workspace) : defaultCache)
   return project
 }
 
 export async function patch ({ user, name, body }) {
   const client = user.client
   const project = await client['core.gardener.cloud'].projects.mergePatch(name, body)
-  setComputedProjectAnnotations(project)
+  setComputedProjectAnnotations(project, user.workspace ? getCache(user.workspace) : defaultCache)
   return project
 }
 
-function setComputedProjectAnnotations (project) {
+function setComputedProjectAnnotations (project, cache) {
   if (process.env.NODE_ENV === 'test') {
     return
   }

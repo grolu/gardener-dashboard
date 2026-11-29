@@ -7,10 +7,9 @@
 import _ from 'lodash-es'
 import createError from 'http-errors'
 import requestModule from '@gardener-dashboard/request'
-import cache from '../cache/index.js'
+import cache, { getCache } from '../cache/index.js'
 import logger from '../logger/index.js'
 const { isHttpError } = requestModule
-const { getQuotas } = cache
 
 export async function list ({ user, params }) {
   const client = user.client
@@ -66,7 +65,7 @@ export async function list ({ user, params }) {
       ...secretBindings,
       ...credentialsBindings,
     ])
-    .flatMap(resolveQuotas)
+    .flatMap(binding => resolveQuotas(binding, user.workspace))
     .uniqBy('metadata.uid')
     .value()
 
@@ -425,7 +424,7 @@ async function removeOldDnsBindingIfExists (client, namespace, secretName) {
   }
 }
 
-function resolveQuotas (binding) {
+function resolveQuotas (binding, workspace) {
   const pickQuotaProperties = _.partialRight(_.pick, [
     'apiVersion',
     'kind',
@@ -436,7 +435,7 @@ function resolveQuotas (binding) {
     'spec.clusterLifetimeDays',
   ])
 
-  const quotas = getQuotas()
+  const quotas = (workspace ? getCache(workspace) : cache).getQuotas()
   const findQuota = ({ namespace, name } = {}) => _.find(quotas, ({ metadata }) => metadata.namespace === namespace && metadata.name === name)
   try {
     return _

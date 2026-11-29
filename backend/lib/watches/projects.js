@@ -8,13 +8,13 @@ import { get } from 'lodash-es'
 import ioHelper from '../io/helper.js'
 import { isMemberOf } from '../utils/index.js'
 
-export default (io, informer) => {
-  const nsp = io.of('/')
+export default (io, informer, { workspace } = {}) => {
+  const nsp = io.of(workspace ? `/${workspace}` : '/')
 
   const handleEvent = async (type, newObject, oldObject) => {
     const path = ['metadata', 'uid']
     const uid = get(newObject, path, get(oldObject, path))
-    const sockets = await io.fetchSockets()
+    const sockets = await (workspace ? nsp : io).fetchSockets()
     const users = new Map()
     for (const socket of sockets) {
       const user = ioHelper.getUserFromSocket(socket)

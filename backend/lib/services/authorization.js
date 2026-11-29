@@ -14,7 +14,7 @@ async function hasAuthorization (user, { resourceAttributes, nonResourceAttribut
   if (!user) {
     return false
   }
-  const client = user.client ?? createClient(user)
+  const client = user.client ?? createClient(user.workspace ? { ...user, workspace: user.workspace } : user)
   const { apiVersion, kind } = Resources.SelfSubjectAccessReview
   const body = {
     kind,
@@ -222,7 +222,7 @@ async function fgaSelfSubjectRulesReview (user, namespace, accountId) {
   }
   const username = user.id
   try {
-    const resourceRules = await openfga.getDerivedResourceRules(username, namespace, accountId)
+    const resourceRules = await openfga.getDerivedResourceRules(username, namespace, accountId, user.workspace)
     return {
       resourceRules,
     }

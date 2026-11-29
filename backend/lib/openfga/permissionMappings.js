@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-export default function getPermissionMappings (accountId, namespace) {
+export default function getPermissionMappings (accountId, projectObject) {
   const accountPermissions = getAccountPermissions(accountId)
-  const projectPermissions = getProjectPermissions(namespace)
+  const projectPermissions = getProjectPermissions(projectObject)
 
   return [...accountPermissions, ...projectPermissions]
 }
@@ -29,8 +29,8 @@ function getAccountPermissions (accountId) {
   ]
 }
 
-function getProjectPermissions (namespace) {
-  if (!namespace) {
+function getProjectPermissions (object) {
+  if (!object) {
     return []
   }
 
@@ -42,7 +42,7 @@ function getProjectPermissions (namespace) {
       resources: ['shoots'],
       relation: 'gardener_shoot_create',
       correlationId: 'gardener-shoot-create',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['patch'],
@@ -50,7 +50,7 @@ function getProjectPermissions (namespace) {
       resources: ['shoots'],
       relation: 'gardener_shoot_patch',
       correlationId: 'gardener-shoot-patch',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['delete'],
@@ -58,7 +58,7 @@ function getProjectPermissions (namespace) {
       resources: ['shoots'],
       relation: 'gardener_shoot_delete',
       correlationId: 'gardener-shoot-delete',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['patch'],
@@ -66,7 +66,7 @@ function getProjectPermissions (namespace) {
       resources: ['shoots/binding'],
       relation: 'gardener_shoot_binding_patch',
       correlationId: 'gardener-shoot-binding-patch',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['create'],
@@ -74,7 +74,7 @@ function getProjectPermissions (namespace) {
       resources: ['shoots/adminkubeconfig'],
       relation: 'gardener_shoots_adminkubeconfig_create',
       correlationId: 'gardener-shoots-adminkc-create',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['create'],
@@ -82,7 +82,7 @@ function getProjectPermissions (namespace) {
       resources: ['shoots/viewerkubeconfig'],
       relation: 'gardener_shoots_viewerkubeconfig_create',
       correlationId: 'gardener-shoots-viewerkc-create',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     // Terminals
     {
@@ -91,7 +91,7 @@ function getProjectPermissions (namespace) {
       resources: ['terminals'],
       relation: 'gardener_terminal_create',
       correlationId: 'gardener-terminal-create',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     // Secrets
     {
@@ -100,7 +100,7 @@ function getProjectPermissions (namespace) {
       resources: ['secrets'],
       relation: 'gardener_secrets_get',
       correlationId: 'gardener-secrets-get',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['create'],
@@ -108,7 +108,7 @@ function getProjectPermissions (namespace) {
       resources: ['secrets'],
       relation: 'gardener_secrets_create',
       correlationId: 'gardener-secrets-create',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['patch'],
@@ -116,7 +116,7 @@ function getProjectPermissions (namespace) {
       resources: ['secrets'],
       relation: 'gardener_secrets_patch',
       correlationId: 'gardener-secrets-patch',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['delete'],
@@ -124,7 +124,7 @@ function getProjectPermissions (namespace) {
       resources: ['secrets'],
       relation: 'gardener_secrets_delete',
       correlationId: 'gardener-secrets-delete',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     // Service Accounts
     {
@@ -133,7 +133,7 @@ function getProjectPermissions (namespace) {
       resources: ['serviceaccounts/token'],
       relation: 'gardener_token_request_create',
       correlationId: 'gardener-token-request-create',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['create'],
@@ -141,7 +141,7 @@ function getProjectPermissions (namespace) {
       resources: ['serviceaccounts'],
       relation: 'gardener_service_account_create',
       correlationId: 'gardener-service-account-create',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['patch'],
@@ -149,7 +149,7 @@ function getProjectPermissions (namespace) {
       resources: ['serviceaccounts'],
       relation: 'gardener_service_account_patch',
       correlationId: 'gardener-service-account-patch',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['delete'],
@@ -157,7 +157,7 @@ function getProjectPermissions (namespace) {
       resources: ['serviceaccounts'],
       relation: 'gardener_service_account_delete',
       correlationId: 'gardener-service-account-delete',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     // Projects
     {
@@ -166,7 +166,7 @@ function getProjectPermissions (namespace) {
       resources: ['projects'],
       relation: 'gardener_project_patch',
       correlationId: 'gardener-project-patch',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['delete'],
@@ -174,7 +174,7 @@ function getProjectPermissions (namespace) {
       resources: ['projects'],
       relation: 'gardener_project_delete',
       correlationId: 'gardener-project-delete',
-      object: `gardener_project:${namespace}`,
+      object,
     },
     {
       verbs: ['manage-members'],
@@ -182,7 +182,7 @@ function getProjectPermissions (namespace) {
       resources: ['projects'],
       relation: 'gardener_project_members_manage',
       correlationId: 'gardener-project-members-manage',
-      object: `gardener_project:${namespace}`,
+      object,
     },
   ]
 }
